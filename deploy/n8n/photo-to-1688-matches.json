@@ -1,0 +1,456 @@
+{
+  "name": "Cactus – Photo to 1688 matches (ERP)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "d51bd341-d3ca-497e-82a5-e3ba884a7804",
+      "name": "Telegram photo",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram – TEST bot (not the live bot)"
+        }
+      },
+      "webhookId": "7680f4a0-ae71-4fed-b860-d2e08a60aeda"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "711a9984-7ce4-4b49-bae1-5b64ef160a5c",
+              "name": "app_url",
+              "value": "https://erp.REPLACE-IP.sslip.io",
+              "type": "string"
+            },
+            {
+              "id": "3b38ca3f-15a0-418e-80f6-ca4194414e8e",
+              "name": "apify_actor",
+              "value": "REPLACE_WITH_APIFY_1688_ACTOR_ID",
+              "type": "string"
+            },
+            {
+              "id": "ecadad9f-ae5b-4f04-ada7-d1f2fcd233a7",
+              "name": "max_results",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "02b88dfb-84a6-4193-9005-d9faa247452a",
+              "name": "gemini_model",
+              "value": "gemini-2.5-flash",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "d3d8f34f-73d6-440c-a2cf-7d38905ca016",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b62db283-f260-4293-ac0b-b8e15e8fb65f",
+              "leftValue": "={{ ($json.message.photo || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "72fd6570-582a-4e82-9184-91a3027b7cc2",
+      "name": "Has photo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram photo').item.json.message.chat.id }}",
+        "text": "ပစ္စည်းပုံ တစ်ပုံ ပို့ပေးပါ — 1688 မှာ ရှာပေးပါမယ်။ / Send a product photo and I will search 1688.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "156b3059-9d26-4032-a958-e3b62f5a0545",
+      "name": "Ask for a photo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        480
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram – TEST bot (not the live bot)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Telegram photo').item.json.message.photo.at(-1).file_id }}",
+        "additionalFields": {}
+      },
+      "id": "d3d9b44e-2a8f-4577-88d1-69dab0c8d675",
+      "name": "Download photo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram – TEST bot (not the live bot)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "destinationKey": "image_b64",
+        "options": {}
+      },
+      "id": "e642e282-4e0f-4dbb-a771-56d851e04c81",
+      "name": "Photo to base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Config').item.json.gemini_model }}:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: 'image/jpeg', data: $json.image_b64 } }, { text: 'Identify this product for wholesale sourcing on 1688.com. Return JSON {\"keywords_cn\": [3 short Simplified Chinese search phrases], \"name_en\": \"short English name\", \"attributes\": {\"Size\": [], \"Color\": []}}. Only JSON.' } ] }], generationConfig: { temperature: 0.3, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "78e465ce-2c1b-4547-9dc4-cc3d2d857cfd",
+      "name": "Gemini: describe + Chinese keywords",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GEMINI_CREDENTIAL_ID",
+          "name": "Gemini API key (x-goog-api-key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';\nlet info = {};\ntry { info = JSON.parse(text); } catch (e) { info = {}; }\nconst keywords = (info.keywords_cn || []).filter(k => typeof k === 'string' && k.trim());\nif (!keywords.length) throw new Error('Gemini returned no keywords');\nreturn [{ json: { keyword: keywords[0], keywords, name_en: info.name_en || '', attributes: info.attributes || {} } }];"
+      },
+      "id": "ef6ea1c6-e23d-4b8c-8d8e-3ede6ebd82d1",
+      "name": "Parse keywords",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/{{ $('Config').item.json.apify_actor }}/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ keyword: $json.keyword, keywords: $json.keywords, maxItems: $('Config').item.json.max_results }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "a2c9163f-975d-4e8d-bb8a-89f35c515eee",
+      "name": "Apify: search 1688",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        200
+      ],
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "REPLACE_APIFY_CREDENTIAL_ID",
+          "name": "Apify token (query: token)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const max = $('Config').first().json.max_results || 3;\nconst offers = $input.all().map(i => i.json).filter(o => o && (o.url || o.offerUrl || o.detailUrl || o.offerId || o.id));\nreturn offers.slice(0, max).map(o => {\n  const id = String(o.offerId || o.offer_id || o.id || '').replace(/\\D/g, '');\n  const url = o.url || o.offerUrl || o.detailUrl || (id ? `https://detail.1688.com/offer/${id}.html` : null);\n  return { json: { url, source: JSON.stringify(o) } };\n});"
+      },
+      "id": "bad6d8a7-dcd1-4262-872c-796d75ab433c",
+      "name": "Top matches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').item.json.app_url }}/api/sourcing/offers",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.url, source: $json.source }) }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "fdd731f9-f339-4dae-ae1a-7a504ba1735b",
+      "name": "Save to ERP (1688 matches)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_ERP_CREDENTIAL_ID",
+          "name": "Cactus ERP sourcing token (Authorization: Bearer …)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const kw = $('Parse keywords').first().json;\nconst lines = $input.all().map((i, n) => {\n  const r = i.json;\n  if (r.error || !r.id) return `${n + 1}. ⚠️ ${r.error || 'could not read this offer'}`;\n  const opts = Object.entries(r.attributes || {}).map(([k, v]) => `${k}: ${v.join(', ')}`).join(' | ');\n  return `${n + 1}. ${r.title || 'Offer ' + r.offer_id} — ¥${r.price_cny ?? '?'}\\n   ${opts || 'no size/colour data'}`;\n});\nconst text = `🔎 ${kw.name_en || kw.keyword}\\nရှာဖွေစကားလုံး: ${kw.keywords.join(' · ')}\\n\\n` +\n  (lines.length ? lines.join('\\n') + '\\n\\nERP → Purchasing → 1688 matches မှာ \"Create variants\" နှိပ်ပါ။' : '1688 မှာ မတွေ့ပါ။ ပုံနောက်တစ်ပုံ စမ်းပါ။');\nreturn [{ json: { text } }];"
+      },
+      "id": "33674f84-ee04-4aaa-b32c-3fe4f2db26a5",
+      "name": "Build reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram photo').first().json.message.chat.id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a7ff80d6-1c5e-45db-ab20-5b83d63d3575",
+      "name": "Reply on Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram – TEST bot (not the live bot)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram photo": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Has photo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download photo": {
+      "main": [
+        [
+          {
+            "node": "Photo to base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Photo to base64": {
+      "main": [
+        [
+          {
+            "node": "Gemini: describe + Chinese keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: describe + Chinese keywords": {
+      "main": [
+        [
+          {
+            "node": "Parse keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse keywords": {
+      "main": [
+        [
+          {
+            "node": "Apify: search 1688",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify: search 1688": {
+      "main": [
+        [
+          {
+            "node": "Top matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Top matches": {
+      "main": [
+        [
+          {
+            "node": "Save to ERP (1688 matches)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to ERP (1688 matches)": {
+      "main": [
+        [
+          {
+            "node": "Build reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build reply": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has photo?": {
+      "main": [
+        [
+          {
+            "node": "Download photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask for a photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
