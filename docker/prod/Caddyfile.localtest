@@ -1,0 +1,14 @@
+{$APP_DOMAIN} {
+	tls internal
+	reverse_proxy app:80
+}
+{$N8N_DOMAIN} {
+	tls internal
+	reverse_proxy n8n:5678
+}
+localhost:8445 {
+	tls internal
+	root * /srv/storefront
+	try_files {path} {path}/index.html
+	file_server
+}

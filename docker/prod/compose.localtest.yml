@@ -1,0 +1,13 @@
+# Local smoke test of the production stack (no real domain): https://localhost:8443 app, :8444 n8n, :8445 storefront.
+#   docker compose -p cactus-prodtest -f docker-compose.prod.yml -f docker/prod/compose.localtest.yml --env-file .env.production up -d --build
+#   (APP_DOMAIN=localhost:8443, N8N_DOMAIN=localhost:8444, APP_URL=https://localhost:8443; tear down with: ... down -v)
+services:
+  caddy:
+    ports: !override
+      - "8443:8443"
+      - "8444:8444"
+      - "8445:8445"
+    volumes: !override
+      - ./docker/prod/Caddyfile.localtest:/etc/caddy/Caddyfile:ro
+      - storefront:/srv/storefront:ro
+      - caddy-data:/data

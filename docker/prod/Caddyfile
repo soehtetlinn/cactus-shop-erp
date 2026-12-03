@@ -9,9 +9,8 @@
 	reverse_proxy n8n:5678
 }
 
-# Optional: serve the static storefront from this VM as well.
-# 1) set STOREFRONT_DOMAIN in .env.production and add it to the caddy service environment,
-# 2) mount ./storefront-dist at /srv/storefront in the caddy service, 3) uncomment:
+# Optional: serve the static storefront (built nightly into the "storefront" volume, mounted at /srv/storefront).
+# Add STOREFRONT_DOMAIN to .env.production and to the caddy service environment, then uncomment:
 # {$STOREFRONT_DOMAIN} {
 # 	encode zstd gzip
 # 	root * /srv/storefront

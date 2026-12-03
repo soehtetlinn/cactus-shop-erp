@@ -21,7 +21,7 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
 
 COPY . .
-RUN mkdir -p storage/app/public storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+RUN mkdir -p storefront-dist storage/app/public storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
  && composer dump-autoload --optimize --classmap-authoritative --no-dev \
  && php artisan package:discover --ansi \
  && php artisan filament:assets \
@@ -31,7 +31,7 @@ RUN mkdir -p storage/app/public storage/app/private storage/framework/cache/data
 COPY docker/prod/entrypoint.sh /usr/local/bin/cactus-entrypoint
 RUN chmod +x /usr/local/bin/cactus-entrypoint \
  && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
- && chown -R www-data:www-data /app/storage /app/bootstrap/cache /data/caddy /config/caddy
+ && chown -R www-data:www-data /app/storage /app/bootstrap/cache /app/storefront-dist /data/caddy /config/caddy
 
 USER www-data
 
