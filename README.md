@@ -12,13 +12,15 @@ built with Laravel 13 + Filament 5. Excel-like tables, Excel/CSV import and expo
 | Sales | Marketplace orders with fees, shipping, profit; ship / complete / cancel / return |
 | Marketing | Website & SEO fields, SEO score, AI title ideas (Gemini), keywords, content calendar, ad campaigns (ROAS) |
 | Accounting | Thai SME chart of accounts, journals, double-entry journal entries with lock date, automatic posting, GL / trial balance / P&L / balance sheet (Excel, PDF) |
-| Settings | Users with roles (Admin, Manager, Staff, Accountant, Viewer), Google sign-in with admin approval |
+| Settings | Users with roles (Admin, Manager, Staff, Accountant, Viewer), Google sign-in with admin approval, **Marketplace connections** (Admin only) |
+| Marketplace connections | TikTok Shop / Shopee / Lazada: Authorize once, then orders and platform stock sync every hour (`php artisan marketplace:sync`). Orders match by seller SKU = ERP SKU; cancel/return reverse stock and accounting. Platform stock vs ERP stock table |
 
 Public outputs:
 
 * `GET /api/shop/catalog` – read-only product catalog (JSON, CORS, cached 5 min) for the Telegram Mini App and the website.
 * `php artisan storefront:build` – static Thai/English website in `storefront-dist/` (product pages, schema.org, sitemap). Rebuilt nightly by the scheduler.
 * `php artisan shop:import-sheet file.xlsx [--dry-run]` – one-time move from the old Google Sheet (sheets Products, Stock In, Orders).
+* `GET /marketplace/callback` – OAuth return URL to register in the TikTok / Shopee / Lazada partner consoles (Admin must be signed in).
 * `POST /api/sourcing/offers` – n8n sends a 1688 offer (link and/or page source); needs `Authorization: Bearer $SOURCING_API_TOKEN`.
 
 ## မြန်မာလို အကျဉ်းချုပ်
@@ -45,6 +47,18 @@ Sheet နာမည်တွေ `Products`, `Stock In`, `Orders` ဖြစ်ရ�
 **Website:** `php artisan storefront:build` → `storefront-dist/` folder ကို Cloudflare Pages / Netlify (free) ပေါ် တင်လို့ရတယ်။ ညတိုင်း 04:00 မှာ အလိုအလျောက် ပြန်ထုတ်တယ်။
 
 **Server (Oracle Always Free):** အောက်က "Production" အပိုင်းအတိုင်း လုပ်ပါ။ Domain မရှိသေးရင် `erp.<IP-dash>.sslip.io` ကို အခမဲ့ သုံးလို့ရတယ်။
+
+**Marketplace connections (TikTok / Shopee / Lazada API):** Apps Script ApiSync.gs အစား ဖြစ်ပါတယ်။
+1. Partner console တစ်ခုချင်းစီမှာ app ဖွင့်ပြီး key တွေကို `.env` ထဲ ထည့်ပါ (repo ထဲ ဘယ်တော့မှ မထည့်ရ):
+   `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID`, `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `LAZADA_APP_KEY`, `LAZADA_APP_SECRET`။
+   Key မထည့်ရသေးတဲ့ platform က ပိတ်ထားပါလိမ့်မယ်။
+2. Callback / Redirect URL ကို `https://<ERP domain>/marketplace/callback` လို့ console မှာ မှတ်ပုံတင်ပါ။
+3. Admin နဲ့ login ဝင်ပြီး **Settings → Marketplace connections** → **Authorize** နှိပ် → ဆိုင်ပိုင်ရှင် account နဲ့ ခွင့်ပြုပါ။
+4. နောက်ပိုင်း တစ်နာရီတစ်ခါ order နဲ့ platform stock ကို အလိုအလျောက် ဆွဲပါတယ် (**Sync now** နဲ့လည်း ချက်ချင်း ဆွဲလို့ရ)။
+   Platform က seller SKU = ERP SKU ဖြစ်ရမယ်။ ERP မှာ မရှိတဲ့ SKU ဆို order ကို ကျော်ပြီး စာရင်းပြပေးမယ်။
+5. Refresh token သက်တမ်း ၁၄ ရက်အောက် ကျန်ရင် Telegram/email နဲ့ သတိပေးမယ် (`ALERT_TELEGRAM_BOT_TOKEN`, `ALERT_TELEGRAM_CHAT_ID`, `ALERT_EMAIL` — မထည့်လည်းရ)။ သတိပေးချက်ရရင် **Re-authorize** နှိပ်ပါ။
+
+**VAT 7%:** ပုံမှန် ပိတ်ထားတယ်။ VAT မှတ်ပုံတင်ထားရင် Settings ထဲက `vat_registered` ကို `1` ပြောင်းပါ — အရောင်းမှာ Output VAT (2201)၊ platform fee နဲ့ ကုန်ကျစရိတ်မှာ Input VAT (1301) ကို ခွဲစာရင်းသွင်းပေးမယ် (ဈေးနှုန်းတွေ VAT ပါပြီးသားလို့ ယူဆ)။
 
 **n8n (ပုံ → 1688):** [deploy/n8n/README.md](deploy/n8n/README.md) မှာ ကြည့်ပါ။
 
