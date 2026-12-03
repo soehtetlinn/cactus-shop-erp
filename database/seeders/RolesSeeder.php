@@ -25,6 +25,8 @@ class RolesSeeder extends Seeder
 
     private const MONEY = ['Expense'];
 
+    private const ACCOUNTING = ['Account', 'Journal', 'JournalEntry', 'Payout'];
+
     private const ADMIN_ONLY = ['Setting', 'Warehouse', 'ImportLog', 'User', 'Role'];
 
     private const REPORTS = ['View:ProfitReport', 'View:ShopStats', 'View:PlatformSummary', 'View:LowStockVariants'];
@@ -38,7 +40,8 @@ class RolesSeeder extends Seeder
                 ...$this->perms(self::CRUD, [...self::OPERATIONS, ...self::MONEY]),
                 ...$this->perms(self::EDIT, ['Setting', 'Warehouse']),
                 ...$this->perms(self::READ, ['ImportLog', 'User']),
-                ...self::REPORTS,
+                ...$this->perms(self::CRUD, self::ACCOUNTING),
+                ...self::REPORTS, 'View:AccountingReports',
             ],
             'Staff' => [
                 ...$this->perms(self::EDIT, self::OPERATIONS),
@@ -49,7 +52,8 @@ class RolesSeeder extends Seeder
                 ...$this->perms(self::READ, [...self::OPERATIONS, 'Warehouse', 'ImportLog']),
                 ...$this->perms(self::CRUD, self::MONEY),
                 ...$this->perms(self::EDIT, ['SalesOrder', 'PurchaseOrder']),
-                ...self::REPORTS,
+                ...$this->perms(self::CRUD, self::ACCOUNTING),
+                ...self::REPORTS, 'View:AccountingReports',
             ],
             'Viewer' => [
                 ...$this->perms(self::READ, [...self::OPERATIONS, ...self::MONEY, 'Warehouse']),
@@ -59,20 +63,27 @@ class RolesSeeder extends Seeder
 
         Role::findOrCreate('Admin', 'web');
 
+        $new = [];
+        foreach (array_unique(array_merge(...array_values($sets))) as $name) {
+            if (Permission::findOrCreate($name, 'web')->wasRecentlyCreated) {
+                $new[] = $name;
+            }
+        }
+
         foreach ($sets as $role => $permissions) {
             $permissions = array_values(array_unique($permissions));
-            foreach ($permissions as $name) {
-                Permission::findOrCreate($name, 'web');
-            }
             $model = Role::findOrCreate($role, 'web');
-            // Only set defaults on first creation, so later edits on the Roles screen survive re-seeding.
+            // Full defaults only on first creation; afterwards only permissions that are new in
+            // this version are added, so edits made on the Roles screen survive re-seeding.
             if ($model->wasRecentlyCreated || $model->permissions()->doesntExist()) {
                 $model->syncPermissions($permissions);
+            } elseif ($added = array_values(array_intersect($permissions, $new))) {
+                $model->givePermissionTo($added);
             }
         }
 
         // Make sure admin-only permissions exist too, so the Roles screen shows them.
-        foreach ($this->perms(self::CRUD, self::ADMIN_ONLY) as $name) {
+        foreach ($this->perms(self::CRUD, [...self::ADMIN_ONLY, ...self::ACCOUNTING]) as $name) {
             Permission::findOrCreate($name, 'web');
         }
     }
