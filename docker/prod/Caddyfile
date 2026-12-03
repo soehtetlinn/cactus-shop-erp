@@ -1,0 +1,10 @@
+# Automatic HTTPS (Let's Encrypt) for both hostnames. Point their DNS A records at the VM first.
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:80
+}
+
+{$N8N_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy n8n:5678
+}

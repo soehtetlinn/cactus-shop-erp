@@ -64,7 +64,11 @@ class RolesSeeder extends Seeder
             foreach ($permissions as $name) {
                 Permission::findOrCreate($name, 'web');
             }
-            Role::findOrCreate($role, 'web')->syncPermissions($permissions);
+            $model = Role::findOrCreate($role, 'web');
+            // Only set defaults on first creation, so later edits on the Roles screen survive re-seeding.
+            if ($model->wasRecentlyCreated || $model->permissions()->doesntExist()) {
+                $model->syncPermissions($permissions);
+            }
         }
 
         // Make sure admin-only permissions exist too, so the Roles screen shows them.
