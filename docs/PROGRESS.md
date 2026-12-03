@@ -1,6 +1,6 @@
 # Cactus Shop ERP – progress log
 
-Last updated: 2026-12-04 05:10 (Bangkok)
+Last updated: 2026-12-04 05:25 (Bangkok)
 
 ## Done (all pushed to origin/main, no AI trailers)
 - **Phase A – ERP core**: products/variants, stock ledger, 1688 POs with landed cost, marketplace sales orders,
@@ -77,9 +77,20 @@ Last updated: 2026-12-04 05:10 (Bangkok)
   Optional `SceneGenerator` (Cloudflare Workers AI FLUX, `CF_ACCOUNT_ID` / `CF_API_TOKEN`, off when empty): generates an
   EMPTY background only (prompt forbids people, hands, text, logos and the product) and the real photo is placed on top.
   Prod image now installs `fonts-thai-tlwg` for Thai text (Dockerfile change not rebuilt yet; `LISTING_FONT_PATH` overrides).
+- **Prod image re-check (2026-12-04 05:15)**: rebuilt amd64 image (the Thai font line had not actually been added to the
+  Dockerfile before — fixed, `fonts-thai-tlwg` now installed; Loma-Bold found). Local prod stack via
+  `compose.localtest.yml`: app/mysql/redis healthy, `/up` and `/admin/login` 200, schedule shows `marketplace:sync` hourly and
+  `storefront:build` 04:00; rendered 1080×1080 and 1080×1920 cards inside the app container with Thai title + price — OK.
+  Queue/scheduler were still "starting" (healthcheck start period) when torn down with `down -v`; dev 8088 and n8n 5678 untouched.
+  arm64 not rebuilt (base layers unchanged except the apt font package, which exists for arm64 in bookworm).
+- **docs/GO-LIVE-MM.md**: ordered Burmese go-live checklist (Oracle → ports → .env.production keys → deploy → sslip.io →
+  shop:admin → Google OAuth → settings → sheet import → marketplaces → Telegram test/live → n8n → Mini App → static site →
+  backups → Apps Script triggers last). Linked from the README.
 - Tests: 66 passing (`php artisan test`).
 
 ## Resume point (exact next steps)
+**Start here: [docs/GO-LIVE-MM.md](GO-LIVE-MM.md)** — the owner's ordered go-live checklist.
+
 0. Create the VM: follow `deploy/oracle/README-oracle.md` (OCI CLI + API key, fill `oci-launch.env`, run
    `deploy\oracle\launch-a1.ps1` and leave it running until A1 capacity frees up; add Ingress 80/443 in the Security List).
 1. Deploy when the Oracle VM exists: follow README → Production. Use sslip.io hostnames until a domain is bought.

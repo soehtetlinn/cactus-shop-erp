@@ -27,6 +27,8 @@ Public outputs:
 
 ## မြန်မာလို အကျဉ်းချုပ်
 
+> **Go-live လုပ်ဖို့ အဆင့်ဆင့် checklist:** [docs/GO-LIVE-MM.md](docs/GO-LIVE-MM.md)
+
 **ဒါဘာလဲ:** TikTok Shop / Shopee / Lazada မှာ ရောင်းတဲ့ ဆိုင်အတွက် ERP အသေးလေး ဖြစ်ပါတယ်။ Excel လို ဇယားထဲမှာ တိုက်ရိုက်ပြင်လို့ရပြီး Excel/CSV နဲ့ import/export လုပ်လို့ရတယ်။
 
 **Menu တွေ:**
