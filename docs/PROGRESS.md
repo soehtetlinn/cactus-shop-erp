@@ -1,6 +1,6 @@
 # Cactus Shop ERP – progress log
 
-Last updated: 2026-12-04 05:25 (Bangkok)
+Last updated: 2026-12-04 05:25 (Bangkok), verification 05:25
 
 ## Done (all pushed to origin/main, no AI trailers)
 - **Phase A – ERP core**: products/variants, stock ledger, 1688 POs with landed cost, marketplace sales orders,
@@ -81,8 +81,13 @@ Last updated: 2026-12-04 05:25 (Bangkok)
   Dockerfile before — fixed, `fonts-thai-tlwg` now installed; Loma-Bold found). Local prod stack via
   `compose.localtest.yml`: app/mysql/redis healthy, `/up` and `/admin/login` 200, schedule shows `marketplace:sync` hourly and
   `storefront:build` 04:00; rendered 1080×1080 and 1080×1920 cards inside the app container with Thai title + price — OK.
-  Queue/scheduler were still "starting" (healthcheck start period) when torn down with `down -v`; dev 8088 and n8n 5678 untouched.
-  arm64 not rebuilt (base layers unchanged except the apt font package, which exists for arm64 in bookworm).
+  Dev 8088 and n8n 5678 untouched.
+- **Verification run (2026-12-04 05:20 Bangkok)**: prod stack again with the local override + throwaway env — all of
+  app, mysql, redis, queue, scheduler healthy after 64 s (the worker healthchecks run every 60 s, so they show "starting"
+  for the first minute; no change needed). Torn down with `down -v`, throwaway `.env.production` deleted.
+- **arm64 rebuild with fonts (2026-12-04)**: `docker buildx build --platform linux/arm64` of docker/prod/Dockerfile
+  **succeeded** in ~4 min (cached layers). Under arm64: `aarch64`, Laravel 13.45.0, Loma-Bold.ttf present, GD FreeType
+  renders Thai text. Image was removed afterwards and pushed nowhere.
 - **docs/GO-LIVE-MM.md**: ordered Burmese go-live checklist (Oracle → ports → .env.production keys → deploy → sslip.io →
   shop:admin → Google OAuth → settings → sheet import → marketplaces → Telegram test/live → n8n → Mini App → static site →
   backups → Apps Script triggers last). Linked from the README.
