@@ -2,3 +2,4 @@
 *.sh text eol=lf
 docker/prod/* text eol=lf
 *.blade.php text eol=lf
+deploy/oracle/cloud-init.yaml text eol=lf
