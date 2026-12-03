@@ -66,6 +66,7 @@ class AdminPagesTest extends TestCase
             ImportLogResource::getUrl('index'),
             \App\Filament\Resources\Users\UserResource::getUrl('index'),
             '/admin/shield/roles',
+            \App\Filament\Pages\MarketplaceConnections::getUrl(),
         ];
     }
 

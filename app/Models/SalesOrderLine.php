@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SalesOrderLine extends Model
 {
-    protected $fillable = ['sales_order_id', 'product_variant_id', 'qty', 'unit_price', 'line_total', 'unit_cost'];
+    protected $fillable = ['sales_order_id', 'product_variant_id', 'external_sku', 'qty', 'unit_price', 'line_total', 'unit_cost'];
 
     protected $casts = [
         'qty' => 'integer',

@@ -10,3 +10,7 @@ Route::middleware('throttle:20,1')->group(function () {
     Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('auth.google.callback');
 });
 Route::get('/auth/pending', [GoogleController::class, 'pending'])->name('auth.pending');
+
+// Marketplace OAuth return URL (register exactly this URL in each seller/partner console).
+Route::get('/marketplace/callback', \App\Http\Controllers\Marketplace\CallbackController::class)
+    ->middleware(['auth', 'throttle:20,1'])->name('marketplace.callback');
