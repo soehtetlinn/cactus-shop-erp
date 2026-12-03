@@ -1,6 +1,6 @@
 # Cactus Shop ERP – progress log
 
-Last updated: 2026-12-04 04:45 (Bangkok)
+Last updated: 2026-12-04 05:00 (Bangkok)
 
 ## Done (all pushed to origin/main, no AI trailers)
 - **Phase A – ERP core**: products/variants, stock ledger, 1688 POs with landed cost, marketplace sales orders,
@@ -49,7 +49,21 @@ Last updated: 2026-12-04 04:45 (Bangkok)
 - **VAT 7% (optional, OFF)**: settings `vat_registered` (0) and `vat_rate` (7). When on, prices are treated as
   VAT-inclusive: sales → 41xx net + 2201 Output VAT; platform fees and expenses → net + 1301 Input VAT.
   Purchases (imports) are not split (import VAT is paid at customs on its own document).
-- Tests: 47 passing (`php artisan test`).
+- **Owner Telegram bot (core, inside Laravel)**: `app/Telegram/*`, `POST /telegram/webhook` (secret header
+  `TELEGRAM_WEBHOOK_SECRET`, 200 at once, work in the queued job `HandleTelegramUpdate`), `php artisan telegram:webhook on|off|info`.
+  Owners = `TELEGRAM_OWNER_IDS`. Non-owners: `/id` → their id + hint; other private messages → "🛍 Open shop" web_app button
+  (`MINIAPP_URL`, hidden if empty). Owner commands (Burmese, HTML, escaped): `/start` `/help` `/id` `/orders` (today, Asia/Bangkok,
+  no cancelled, per platform + total) `/stock` (out + at/below reorder point) `/sync` (runs `marketplace:sync`, replies "✅ done") `/find`.
+  Photo/album (grouped by media_group_id, ~3 s, job `ProcessTelegramAlbum`):
+  caption starting find/ရှာ/หา (+ optional weight) → Gemini 1688 search words, plus top offers with ¥ price and landed cost
+  when `APIFY_TOKEN` + `APIFY_1688_ACTOR` are set (else search links); other caption → DRAFT product (`CaptionParser`: cost / sell /
+  stock / sizes / link in EN-MY-TH, Myanmar & Thai digits; Gemini JSON-schema title_th, description_th, name_en, name_my, category;
+  photos to the public disk; sizes → Size variants; sell suggested from cost with highest platform fee + `margin_target`, rounded to …9),
+  reply with ✅ Approve (active + published; caption stock booked as opening stock when there is one variant) / 🗑 (deletes drafts only);
+  no caption → buttons 📦 ပစ္စည်းတင် / 🔎 1688 ရှာ. After each `marketplace:sync`: "🛒 Order အသစ်" messages to owners
+  (≤ 10 orders per message, LOW flag); first run only stores the watermark (setting `telegram_order_watermark`).
+  **No Telegram API has been called** (no setWebhook, live bot untouched); all tests fake HTTP.
+- Tests: 60 passing (`php artisan test`).
 
 ## Resume point (exact next steps)
 1. Deploy when the Oracle VM exists: follow README → Production. Use sslip.io hostnames until a domain is bought.
@@ -65,7 +79,13 @@ Last updated: 2026-12-04 04:45 (Bangkok)
    First real run = first real test of the protocols (unit tests only use faked responses); if a platform answers with
    an error it is shown on the card (`last_error`). Make sure seller SKUs on the platforms equal ERP SKUs.
    Stop the old Apps Script ApiSync trigger after the ERP sync is confirmed, so orders are not counted twice in the sheet.
-5. Nice-to-have later: return/refund APIs (TikTok returns are separate endpoints, not synced yet), pushing ERP stock
+5. Telegram bot go-live (manual, in this order): BotFather TEST bot → `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`,
+   `TELEGRAM_OWNER_IDS` (send `/id` to learn yours) in `.env.production` → deploy with https → `php artisan telegram:webhook on`
+   → `info` → try `/orders`, a photo with a caption, `find 200g`. Only then swap in the live @cactus_shop_management_bot token
+   and run `telegram:webhook on` again (this replaces the Apps Script webhook, so the old bot stops).
+   With several sizes, caption stock is not booked (enter stock per size in the ERP).
+6. Later (old bot features left out on purpose): AI image scenes, slide templates, video generation.
+7. Nice-to-have later: return/refund APIs (TikTok returns are separate endpoints, not synced yet), pushing ERP stock
    back to the platforms, year-end closing entry,
    per-warehouse stock valuation, dashboards for marketing.
 
@@ -77,6 +97,8 @@ Last updated: 2026-12-04 04:45 (Bangkok)
   `ALERT_TELEGRAM_CHAT_ID`, `ALERT_EMAIL` (email also needs `MAIL_*`). Optional `MARKETPLACE_CALLBACK_URL`
   (default `APP_URL/marketplace/callback`).
 - Admin → Settings: `vat_registered` (0/1), `vat_rate` (7).
+- Telegram bot (`.env` only): `TELEGRAM_BOT_TOKEN` (TEST bot first), `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_OWNER_IDS`,
+  optional `MINIAPP_URL`, `APIFY_TOKEN`, `APIFY_1688_ACTOR`; `GEMINI_API_KEY` is used for titles and 1688 words.
 - Admin → Settings: `shop_name`, `shop_tagline`, `contact_line`, `contact_telegram`, `page_tiktok/shopee/lazada`,
   `storefront_url`, `accounting_lock_date`, `expense_paid_from`.
 - First Admin account: owner runs `php artisan shop:admin` and types the password.

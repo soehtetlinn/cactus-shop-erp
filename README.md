@@ -13,6 +13,7 @@ built with Laravel 13 + Filament 5. Excel-like tables, Excel/CSV import and expo
 | Marketing | Website & SEO fields, SEO score, AI title ideas (Gemini), keywords, content calendar, ad campaigns (ROAS) |
 | Accounting | Thai SME chart of accounts, journals, double-entry journal entries with lock date, automatic posting, GL / trial balance / P&L / balance sheet (Excel, PDF) |
 | Settings | Users with roles (Admin, Manager, Staff, Accountant, Viewer), Google sign-in with admin approval, **Marketplace connections** (Admin only) |
+| Owner Telegram bot | `/orders` `/stock` `/sync` `/id` `/help` `/find`; photo + caption → draft product (Gemini title/description, sizes → variants, ✅ Approve / 🗑); photo + `find 200g` → 1688 search with landed cost; new-order messages after each sync. Off while `TELEGRAM_BOT_TOKEN` is empty |
 | Marketplace connections | TikTok Shop / Shopee / Lazada: Authorize once, then orders and platform stock sync every hour (`php artisan marketplace:sync`). Orders match by seller SKU = ERP SKU; cancel/return reverse stock and accounting. Platform stock vs ERP stock table |
 
 Public outputs:
@@ -21,6 +22,7 @@ Public outputs:
 * `php artisan storefront:build` – static Thai/English website in `storefront-dist/` (product pages, schema.org, sitemap). Rebuilt nightly by the scheduler.
 * `php artisan shop:import-sheet file.xlsx [--dry-run]` – one-time move from the old Google Sheet (sheets Products, Stock In, Orders).
 * `GET /marketplace/callback` – OAuth return URL to register in the TikTok / Shopee / Lazada partner consoles (Admin must be signed in).
+* `POST /telegram/webhook` – owner bot webhook (checks `X-Telegram-Bot-Api-Secret-Token`); `php artisan telegram:webhook on|off|info` (manual).
 * `POST /api/sourcing/offers` – n8n sends a 1688 offer (link and/or page source); needs `Authorization: Bearer $SOURCING_API_TOKEN`.
 
 ## မြန်မာလို အကျဉ်းချုပ်
@@ -57,6 +59,16 @@ Sheet နာမည်တွေ `Products`, `Stock In`, `Orders` ဖြစ်ရ�
 4. နောက်ပိုင်း တစ်နာရီတစ်ခါ order နဲ့ platform stock ကို အလိုအလျောက် ဆွဲပါတယ် (**Sync now** နဲ့လည်း ချက်ချင်း ဆွဲလို့ရ)။
    Platform က seller SKU = ERP SKU ဖြစ်ရမယ်။ ERP မှာ မရှိတဲ့ SKU ဆို order ကို ကျော်ပြီး စာရင်းပြပေးမယ်။
 5. Refresh token သက်တမ်း ၁၄ ရက်အောက် ကျန်ရင် Telegram/email နဲ့ သတိပေးမယ် (`ALERT_TELEGRAM_BOT_TOKEN`, `ALERT_TELEGRAM_CHAT_ID`, `ALERT_EMAIL` — မထည့်လည်းရ)။ သတိပေးချက်ရရင် **Re-authorize** နှိပ်ပါ။
+
+**Owner Telegram bot (ERP ထဲမှာ):** Apps Script bot ရဲ့ အဓိကအပိုင်း ဖြစ်ပါတယ်။ Token မထည့်ရင် ပိတ်ထားတယ်။
+1. **Test bot အရင်:** Telegram မှာ @BotFather → `/newbot` → token ကို `.env` ရဲ့ `TELEGRAM_BOT_TOKEN` ထဲ ထည့်ပါ (live @cactus_shop_management_bot ရဲ့ token ကို အခုမထည့်ပါနဲ့)။
+2. `TELEGRAM_WEBHOOK_SECRET` — စာလုံး/ဂဏန်း ရှည်ရှည် ကိုယ်တိုင်ပေးပါ (ဥပမာ `openssl rand -hex 24`)။
+3. `TELEGRAM_OWNER_IDS` — bot ကို `/id` ပို့ရင် ကိုယ့် id ပြန်ပြောမယ်။ ကော်မာခြားပြီး ထည့်ပါ (ဥပမာ `12345,67890`)။
+4. `MINIAPP_URL` (မထည့်လည်းရ) — owner မဟုတ်တဲ့သူတွေကို "🛍 Open shop" ခလုတ် ပြမယ်။ 1688 ဈေးနှုန်းပါ ရှာချင်ရင် `APIFY_TOKEN`, `APIFY_1688_ACTOR` ထည့်ပါ (မထည့်ရင် ရှာဖို့ စကားလုံးနဲ့ link ပဲ ပြမယ်)။
+5. ERP ကို https နဲ့ deploy ပြီးမှ `php artisan telegram:webhook on` → `php artisan telegram:webhook info` နဲ့ စစ်ပါ။ Queue worker run နေရမယ် (prod compose ထဲမှာ ပါပြီးသား)။
+6. Test bot နဲ့ အဆင်ပြေမှ live bot token ကို ပြောင်းထည့်ပြီး `telegram:webhook on` ပြန် run ပါ။ (Apps Script ရဲ့ webhook ကို အစားထိုးသွားမယ် — Apps Script bot ရပ်သွားမယ်။)
+
+သုံးပုံ: `/orders` (ဒီနေ့ order)၊ `/stock` (နည်း/ကုန်)၊ `/sync`၊ ပုံ + `ဝယ် 120 ရောင်း 390 လက်ကျန် 10 size S,M,L` → draft ပစ္စည်း → ✅ Approve နှိပ်မှ website ပေါ်တက်မယ်။ ပုံ + `find 200g` (သို့) `ရှာ` → 1688။ Caption မပါရင် ဘာလုပ်မလဲ မေးမယ်။
 
 **VAT 7%:** ပုံမှန် ပိတ်ထားတယ်။ VAT မှတ်ပုံတင်ထားရင် Settings ထဲက `vat_registered` ကို `1` ပြောင်းပါ — အရောင်းမှာ Output VAT (2201)၊ platform fee နဲ့ ကုန်ကျစရိတ်မှာ Input VAT (1301) ကို ခွဲစာရင်းသွင်းပေးမယ် (ဈေးနှုန်းတွေ VAT ပါပြီးသားလို့ ယူဆ)။
 
