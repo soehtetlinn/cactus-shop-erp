@@ -1,6 +1,6 @@
 # Cactus Shop ERP – progress log
 
-Last updated: 2026-12-04 05:00 (Bangkok)
+Last updated: 2026-12-04 05:10 (Bangkok)
 
 ## Done (all pushed to origin/main, no AI trailers)
 - **Phase A – ERP core**: products/variants, stock ledger, 1688 POs with landed cost, marketplace sales orders,
@@ -63,9 +63,25 @@ Last updated: 2026-12-04 05:00 (Bangkok)
   no caption → buttons 📦 ပစ္စည်းတင် / 🔎 1688 ရှာ. After each `marketplace:sync`: "🛒 Order အသစ်" messages to owners
   (≤ 10 orders per message, LOW flag); first run only stores the watermark (setting `telegram_order_watermark`).
   **No Telegram API has been called** (no setWebhook, live bot untouched); all tests fake HTTP.
-- Tests: 60 passing (`php artisan test`).
+- **Oracle A1 launch helper** (`deploy/oracle/`, files only — nothing was run against Oracle): `cloud-init.yaml`
+  (Docker + compose plugin, `deploy` user in the docker group with the same SSH key, 80/443 tcp + 443 udp opened in the
+  OCI iptables rules before REJECT and persisted with netfilter-persistent, ufw if active, fail2ban, unattended-upgrades,
+  4 GB swap, no SSH passwords, no root login, no secrets), `launch-a1.ps1` + `launch-a1.sh` (read `oci-launch.env`,
+  git-ignored; VM.Standard.A1.Flex only, 4/24 → 2/12 → 1/6, name cactus-erp, 100 GB boot, public IP, retries forever on
+  Out of host capacity / 500 / TooManyRequests with 60–180 s random waits, refuses if a non-terminated cactus-erp exists,
+  prints IP + ssh command), `oci-launch.env.example`, Burmese `README-oracle.md`. Linted: `bash -n`, PowerShell parser, YAML.
+- **Listing image cards** (`app/Marketing/ListingImage.php`, GD): square 1080×1080 and vertical 1080×1920 — product photo
+  (unchanged, contained) on the brand colour (setting `brand_color`) or an AI scene, Thai title, ฿ price, old price
+  (`compare_at_price`) struck through, brand name (`shop_name`) only. Saved to `products/cards/` and `products.listing_images`.
+  Made automatically on bot ✅ Approve (sent back to the chat as photos) and by the *Listing images* action on the product page.
+  Optional `SceneGenerator` (Cloudflare Workers AI FLUX, `CF_ACCOUNT_ID` / `CF_API_TOKEN`, off when empty): generates an
+  EMPTY background only (prompt forbids people, hands, text, logos and the product) and the real photo is placed on top.
+  Prod image now installs `fonts-thai-tlwg` for Thai text (Dockerfile change not rebuilt yet; `LISTING_FONT_PATH` overrides).
+- Tests: 66 passing (`php artisan test`).
 
 ## Resume point (exact next steps)
+0. Create the VM: follow `deploy/oracle/README-oracle.md` (OCI CLI + API key, fill `oci-launch.env`, run
+   `deploy\oracle\launch-a1.ps1` and leave it running until A1 capacity frees up; add Ingress 80/443 in the Security List).
 1. Deploy when the Oracle VM exists: follow README → Production. Use sslip.io hostnames until a domain is bought.
    Then: `shop:admin`, fill Settings, export the Google Sheet as .xlsx and run `shop:import-sheet --dry-run` then for real.
    Import the n8n workflow (deploy/n8n) with the TEST bot first.
@@ -84,7 +100,8 @@ Last updated: 2026-12-04 05:00 (Bangkok)
    → `info` → try `/orders`, a photo with a caption, `find 200g`. Only then swap in the live @cactus_shop_management_bot token
    and run `telegram:webhook on` again (this replaces the Apps Script webhook, so the old bot stops).
    With several sizes, caption stock is not booked (enter stock per size in the ERP).
-6. Later (old bot features left out on purpose): AI image scenes, slide templates, video generation.
+6. Later (old bot features left out on purpose): slide templates, video generation; AI scenes exist only as optional
+   empty backgrounds (no background removal / product cut-out yet). Rebuild the prod image once to pick up the Thai fonts.
 7. Nice-to-have later: return/refund APIs (TikTok returns are separate endpoints, not synced yet), pushing ERP stock
    back to the platforms, year-end closing entry,
    per-warehouse stock valuation, dashboards for marketing.
@@ -97,6 +114,8 @@ Last updated: 2026-12-04 05:00 (Bangkok)
   `ALERT_TELEGRAM_CHAT_ID`, `ALERT_EMAIL` (email also needs `MAIL_*`). Optional `MARKETPLACE_CALLBACK_URL`
   (default `APP_URL/marketplace/callback`).
 - Admin → Settings: `vat_registered` (0/1), `vat_rate` (7).
+- Optional images (`.env`): `CF_ACCOUNT_ID`, `CF_API_TOKEN` (Workers AI), `LISTING_FONT_PATH`; Settings: `brand_color`.
+- Oracle (`deploy/oracle/oci-launch.env`, local only): compartment, subnet, image, AD, SSH public key path.
 - Telegram bot (`.env` only): `TELEGRAM_BOT_TOKEN` (TEST bot first), `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_OWNER_IDS`,
   optional `MINIAPP_URL`, `APIFY_TOKEN`, `APIFY_1688_ACTOR`; `GEMINI_API_KEY` is used for titles and 1688 words.
 - Admin → Settings: `shop_name`, `shop_tagline`, `contact_line`, `contact_telegram`, `page_tiktok/shopee/lazada`,

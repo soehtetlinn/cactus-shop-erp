@@ -50,6 +50,19 @@ class Telegram
         return $this->call('sendMessage', $params);
     }
 
+    /** Upload a photo (bytes) with an optional HTML caption. */
+    public function sendPhoto(int|string $chatId, string $bytes, string $caption = '', string $name = 'photo.jpg'): array
+    {
+        if (! self::enabled()) {
+            return ['ok' => false];
+        }
+
+        return Http::timeout(60)->attach('photo', $bytes, $name)
+            ->post('https://api.telegram.org/bot'.config('telegram.bot_token').'/sendPhoto', [
+                'chat_id' => $chatId, 'caption' => $caption, 'parse_mode' => 'HTML',
+            ])->json() ?? ['ok' => false];
+    }
+
     public function answerCallback(string $id, string $text = ''): void
     {
         $this->call('answerCallbackQuery', ['callback_query_id' => $id, 'text' => $text]);

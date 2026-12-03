@@ -12,6 +12,7 @@ class ShopSeeder extends Seeder
     {
         $defaults = [
             'shop_name' => ['Cactus Shop', 'Brand name shown on the website and catalog'],
+            'brand_color' => ['#14532d', 'Brand colour (hex) for listing image cards'],
             'shop_tagline' => ['', 'Short tagline for the website'],
             'contact_telegram' => ['', 'Telegram link for customers, e.g. https://t.me/yourshop'],
             'contact_line' => ['', 'LINE link for customers, e.g. https://line.me/R/ti/p/@yourshop'],

@@ -51,4 +51,14 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://localhost:8088'), '/').'/auth/google/callback'),
     ],
 
+    // Font for listing cards; empty = first Thai font found (fonts-thai-tlwg).
+    'listing_font' => env('LISTING_FONT_PATH'),
+
+    // Optional Cloudflare Workers AI (FLUX) background scenes for listing cards. Off while empty.
+    'cloudflare_ai' => [
+        'account_id' => env('CF_ACCOUNT_ID'),
+        'token' => env('CF_API_TOKEN'),
+        'model' => env('CF_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell'),
+    ],
+
 ];

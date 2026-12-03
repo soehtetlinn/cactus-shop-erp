@@ -48,6 +48,28 @@ class EditProduct extends EditRecord
                         Notification::make()->title('SEO title updated')->success()->send();
                     }
                 }),
+            Action::make('listingImages')
+                ->label('Listing images')
+                ->icon(Heroicon::OutlinedPhoto)
+                ->color('gray')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:Product'))
+                ->requiresConfirmation()
+                ->modalHeading('Make 1:1 and 9:16 listing cards')
+                ->modalDescription(fn () => 'Uses the first uploaded photo, the title, the price and the brand name.'
+                    .(\App\Marketing\SceneGenerator::enabled() ? ' An AI background scene (no people, no text) is generated too.' : ''))
+                ->action(function (Product $record) {
+                    try {
+                        $paths = app(\App\Marketing\ListingImage::class)->generate($record);
+                    } catch (\RuntimeException $e) {
+                        Notification::make()->danger()->title('Could not make images')->body($e->getMessage())->send();
+
+                        return;
+                    }
+                    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+                    Notification::make()->success()->title('Listing images ready')->persistent()
+                        ->body(new \Illuminate\Support\HtmlString(collect($paths)->map(fn ($p, $k) => '<a class="underline" target="_blank" href="'.e($disk->url($p)).'">'.e($k).'</a>')->implode(' · ')))
+                        ->send();
+                }),
             DeleteAction::make(),
         ];
     }

@@ -157,6 +157,7 @@ class TelegramBot
                 }
                 $this->drafter->approve($p);
                 $this->tg->send($chat, '✅ #'.$p->id.' '.Telegram::e($p->name).' — ERP နဲ့ website မှာ တင်ပြီးပါပြီ။');
+                $this->sendCards($chat, $p);
 
                 return;
             case 'del':
@@ -178,6 +179,18 @@ class TelegramBot
                     : $this->tg->send($pending['chat'], $this->finder->find($pending['files'][0], null));
 
                 return;
+        }
+    }
+
+    /** Listing cards (1:1 and 9:16) made on Approve; failures never block the approval. */
+    private function sendCards(int|string $chat, Product $p): void
+    {
+        $paths = rescue(fn () => app(\App\Marketing\ListingImage::class)->generate($p), [], true);
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        foreach (['square' => '🟩 1:1', 'story' => '📱 9:16'] as $format => $label) {
+            if (isset($paths[$format]) && $disk->exists($paths[$format])) {
+                $this->tg->sendPhoto($chat, $disk->get($paths[$format]), $label, "{$format}.jpg");
+            }
         }
     }
 

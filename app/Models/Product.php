@@ -12,12 +12,12 @@ use Illuminate\Support\Str;
 class Product extends Model
 {
     protected $fillable = ['name', 'name_en', 'name_my', 'sku_prefix', 'category', 'description', 'description_en', 'description_my',
-        'image_path', 'photos', 'active', 'published', 'slug', 'compare_at_price', 'badge', 'sort',
+        'image_path', 'photos', 'listing_images', 'active', 'published', 'slug', 'compare_at_price', 'badge', 'sort',
         'url_tiktok', 'url_shopee', 'url_lazada', 'seo_title', 'seo_description', 'focus_keyword'];
 
     protected $attributes = ['published' => false, 'sort' => 0];
 
-    protected $casts = ['active' => 'boolean', 'published' => 'boolean', 'photos' => 'array', 'compare_at_price' => 'decimal:2'];
+    protected $casts = ['active' => 'boolean', 'published' => 'boolean', 'photos' => 'array', 'listing_images' => 'array', 'compare_at_price' => 'decimal:2'];
 
     protected static function booted(): void
     {

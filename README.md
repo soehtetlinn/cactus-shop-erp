@@ -70,6 +70,10 @@ Sheet နာမည်တွေ `Products`, `Stock In`, `Orders` ဖြစ်ရ�
 
 သုံးပုံ: `/orders` (ဒီနေ့ order)၊ `/stock` (နည်း/ကုန်)၊ `/sync`၊ ပုံ + `ဝယ် 120 ရောင်း 390 လက်ကျန် 10 size S,M,L` → draft ပစ္စည်း → ✅ Approve နှိပ်မှ website ပေါ်တက်မယ်။ ပုံ + `find 200g` (သို့) `ရှာ` → 1688။ Caption မပါရင် ဘာလုပ်မလဲ မေးမယ်။
 
+**Listing ပုံ (1:1 နဲ့ 9:16):** Bot မှာ ✅ Approve နှိပ်ရင် (သို့) ERP ပစ္စည်းစာမျက်နှာက **Listing images** နှိပ်ရင် ပစ္စည်းပုံ + ထိုင်းခေါင်းစဉ် + ฿ ဈေး (+ ဈေးဟောင်း ခြစ်ထား) + brand နာမည် ပါတဲ့ ပုံ ၂ မျိုး ထုတ်ပေးတယ်။ Brand အရောင်ကို Settings ထဲက `brand_color` မှာ ပြောင်းလို့ရတယ်။ `CF_ACCOUNT_ID`, `CF_API_TOKEN` (Cloudflare Workers AI, free) ထည့်ရင် AI နောက်ခံ scene ပါ ထုတ်ပေးမယ် — လူ/လက်/စာ မပါအောင် ပိတ်ထားပြီး ပစ္စည်းပုံကို မပြင်ပါ။
+
+**Oracle VM ဖန်တီးခြင်း (capacity မရရင်):** [deploy/oracle/README-oracle.md](deploy/oracle/README-oracle.md) ကို ကြည့်ပါ။
+
 **VAT 7%:** ပုံမှန် ပိတ်ထားတယ်။ VAT မှတ်ပုံတင်ထားရင် Settings ထဲက `vat_registered` ကို `1` ပြောင်းပါ — အရောင်းမှာ Output VAT (2201)၊ platform fee နဲ့ ကုန်ကျစရိတ်မှာ Input VAT (1301) ကို ခွဲစာရင်းသွင်းပေးမယ် (ဈေးနှုန်းတွေ VAT ပါပြီးသားလို့ ယူဆ)။
 
 **n8n (ပုံ → 1688):** [deploy/n8n/README.md](deploy/n8n/README.md) မှာ ကြည့်ပါ။
