@@ -46,6 +46,7 @@ class VariantsRelationManager extends RelationManager
             ->all();
 
         return Action::make('generateVariants')
+            ->authorize(fn () => (bool) auth()->user()?->can('Create:ProductVariant'))
             ->label('Generate variants')
             ->icon(Heroicon::OutlinedSquares2x2)
             ->modalDescription('One variant is created for every combination. Existing combinations are skipped.')

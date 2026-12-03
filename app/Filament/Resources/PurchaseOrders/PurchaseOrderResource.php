@@ -43,6 +43,7 @@ class PurchaseOrderResource extends Resource
     public static function receiveAction(): Action
     {
         return Action::make('receive')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:PurchaseOrder'))
             ->label('Receive')
             ->icon(Heroicon::OutlinedInboxArrowDown)
             ->color('success')

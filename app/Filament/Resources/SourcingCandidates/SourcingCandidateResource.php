@@ -63,7 +63,8 @@ class SourcingCandidateResource extends Resource
                 TextColumn::make('sold')->numeric()->sortable(),
                 TextColumn::make('shop')->searchable(),
                 TextColumn::make('listing.sku')->label('Listing'),
-                ToggleColumn::make('chosen'),
+                ToggleColumn::make('chosen')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:SourcingCandidate')),
             ])
             ->recordActions([
                 EditAction::make(),

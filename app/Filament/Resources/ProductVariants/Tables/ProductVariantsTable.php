@@ -41,8 +41,10 @@ class ProductVariantsTable
                 TextColumn::make('sku')->label('SKU')->searchable()->sortable()->copyable()->weight('bold'),
                 $withProduct ? TextColumn::make('product.name')->label('Product')->searchable()->sortable()->wrap() : null,
                 TextColumn::make('variant_label')->label('Variant')->searchable(),
-                TextInputColumn::make('cost')->label('Cost ฿')->type('number')->rules(['numeric', 'min:0'])->sortable(),
-                TextInputColumn::make('sell_price')->label('Price ฿')->type('number')->rules(['numeric', 'min:0'])->sortable(),
+                TextInputColumn::make('cost')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:ProductVariant'))->label('Cost ฿')->type('number')->rules(['numeric', 'min:0'])->sortable(),
+                TextInputColumn::make('sell_price')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:ProductVariant'))->label('Price ฿')->type('number')->rules(['numeric', 'min:0'])->sortable(),
                 TextColumn::make('margin')
                     ->label('Margin')
                     ->state(fn (ProductVariant $record): ?float => (float) $record->sell_price > 0
@@ -60,15 +62,18 @@ class ProductVariantsTable
                         'LOW' => 'warning',
                         default => 'success',
                     }),
-                TextInputColumn::make('reorder_point')->label('Reorder at')->type('number')->rules(['integer', 'min:0'])->toggleable(),
-                TextInputColumn::make('weight_g')->label('Weight g')->type('number')->rules(['nullable', 'integer', 'min:0'])->toggleable(),
+                TextInputColumn::make('reorder_point')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:ProductVariant'))->label('Reorder at')->type('number')->rules(['integer', 'min:0'])->toggleable(),
+                TextInputColumn::make('weight_g')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:ProductVariant'))->label('Weight g')->type('number')->rules(['nullable', 'integer', 'min:0'])->toggleable(),
                 TextColumn::make('stock_value')
                     ->label('Stock value')
                     ->state(fn (ProductVariant $record): float => $record->stock_value)
                     ->money('THB')
                     ->toggleable(),
                 TextColumn::make('barcode')->searchable()->toggleable(isToggledHiddenByDefault: true),
-                ToggleColumn::make('active')->toggleable(),
+                ToggleColumn::make('active')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:ProductVariant'))->toggleable(),
             ])))
             ->filters([
                 Filter::make('low_stock')
@@ -83,6 +88,7 @@ class ProductVariantsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('setPrice')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:ProductVariant'))
                         ->label('Set price / cost')
                         ->icon(Heroicon::OutlinedCurrencyDollar)
                         ->schema([
@@ -95,6 +101,7 @@ class ProductVariantsTable
                         })
                         ->deselectRecordsAfterCompletion(),
                     BulkAction::make('deactivate')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:ProductVariant'))
                         ->label('Deactivate')
                         ->icon(Heroicon::OutlinedEyeSlash)
                         ->action(fn (Collection $records) => $records->each->update(['active' => false]))
@@ -108,6 +115,7 @@ class ProductVariantsTable
     public static function adjustAction(): Action
     {
         return Action::make('adjustStock')
+            ->authorize(fn () => (bool) auth()->user()?->can('Create:StockMove'))
             ->label('Adjust')
             ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->color('gray')

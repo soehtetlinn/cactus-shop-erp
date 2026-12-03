@@ -30,7 +30,8 @@ class ProductsTable
                 TextColumn::make('category')->searchable()->sortable()->toggleable(),
                 TextColumn::make('variants_count')->label('Variants')->numeric()->sortable(),
                 TextColumn::make('on_hand')->label('Total stock')->numeric()->sortable(),
-                ToggleColumn::make('active'),
+                ToggleColumn::make('active')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Product')),
                 TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([

@@ -10,30 +10,52 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'status', 'google_id', 'avatar_url', 'approved_at', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasRoles, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    public const ACTIVE = 'active';
+
+    public const PENDING = 'pending';
+
+    public const DISABLED = 'disabled';
+
+    public const STATUSES = [self::ACTIVE, self::PENDING, self::DISABLED];
+
+    /** Business roles; 'Admin' is Shield's super admin (all permissions via Gate::before). */
+    public const ROLES = ['Admin', 'Manager', 'Staff', 'Accountant', 'Viewer'];
+
+    protected $attributes = ['status' => self::ACTIVE];
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'approved_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
 
     public function canAccessPanel(Panel $panel): bool
     {
-        // Tightened by roles in the users & access step.
-        return true;
+        return $this->status === self::ACTIVE && $this->roles()->exists();
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === self::PENDING;
+    }
+
+    /** Admin approval: activate and give a role (Viewer by default). */
+    public function approve(string $role = 'Viewer'): void
+    {
+        $this->forceFill(['status' => self::ACTIVE, 'approved_at' => now()])->save();
+        $this->syncRoles([$role]);
     }
 }

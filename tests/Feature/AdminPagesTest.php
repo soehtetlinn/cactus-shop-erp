@@ -22,6 +22,7 @@ use App\Models\ProductVariant;
 use App\Models\PurchaseOrder;
 use App\Models\SalesOrder;
 use App\Models\User;
+use Database\Seeders\RolesSeeder;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -34,8 +35,10 @@ class AdminPagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(SettingsSeeder::class);
-        $this->actingAs(User::factory()->create());
+        $this->seed([SettingsSeeder::class, RolesSeeder::class]);
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+        $this->actingAs($admin);
     }
 
     private function indexUrls(): array
@@ -61,6 +64,8 @@ class AdminPagesTest extends TestCase
             SettingResource::getUrl('index'),
             WarehouseResource::getUrl('index'),
             ImportLogResource::getUrl('index'),
+            \App\Filament\Resources\Users\UserResource::getUrl('index'),
+            '/admin/shield/roles',
         ];
     }
 

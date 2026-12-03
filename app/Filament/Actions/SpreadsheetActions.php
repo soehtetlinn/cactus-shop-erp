@@ -14,6 +14,14 @@ use Illuminate\Support\Facades\Storage;
 /** Header actions: Import (xlsx/csv), Export (xlsx/csv) and empty templates. */
 class SpreadsheetActions
 {
+    /** Permission subject each sheet writes to. */
+    private const MODELS = [
+        'VariantsSheet' => 'ProductVariant',
+        'StockAdjustmentsSheet' => 'StockMove',
+        'PurchaseLinesSheet' => 'PurchaseOrder',
+        'SalesOrdersSheet' => 'SalesOrder',
+    ];
+
     /**
      * @param  class-string<Sheet>  $sheetClass
      * @return array<int, Action|ActionGroup>
@@ -21,9 +29,11 @@ class SpreadsheetActions
     public static function make(string $sheetClass, bool $import = true): array
     {
         $actions = [];
+        $subject = self::MODELS[class_basename($sheetClass)] ?? class_basename($sheetClass);
 
         if ($import) {
             $actions[] = Action::make('import_'.class_basename($sheetClass))
+                ->authorize(fn () => (bool) auth()->user()?->can("Create:{$subject}"))
                 ->label('Import')
                 ->icon(Heroicon::OutlinedArrowUpTray)
                 ->color('gray')

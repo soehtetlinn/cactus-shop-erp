@@ -80,6 +80,7 @@ class SalesOrdersTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('shipSelected')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:SalesOrder'))
                         ->label('Ship selected (Open only)')
                         ->icon(Heroicon::OutlinedTruck)
                         ->requiresConfirmation()

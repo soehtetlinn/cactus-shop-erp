@@ -43,7 +43,8 @@ class SettingResource extends Resource
             ->paginated(false)
             ->columns([
                 TextColumn::make('key')->weight('bold'),
-                TextInputColumn::make('value')->rules(['required']),
+                TextInputColumn::make('value')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Setting'))->rules(['required']),
                 TextColumn::make('percent')
                     ->label('As %')
                     ->state(fn (Setting $record): ?string => is_numeric($record->value) && (float) $record->value > 0 && (float) $record->value < 1

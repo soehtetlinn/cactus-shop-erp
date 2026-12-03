@@ -51,6 +51,7 @@ class ListingResource extends Resource
     public static function approveAction(): Action
     {
         return Action::make('approve')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:Listing'))
             ->label('Approve')
             ->icon(Heroicon::OutlinedCheckBadge)
             ->color('success')

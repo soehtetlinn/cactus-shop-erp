@@ -66,6 +66,7 @@ class SalesOrderResource extends Resource
 
         return ActionGroup::make([
             Action::make('ship')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:SalesOrder'))
                 ->label('Ship (stock out)')
                 ->icon(Heroicon::OutlinedTruck)
                 ->color('info')
@@ -74,6 +75,7 @@ class SalesOrderResource extends Resource
                 ->modalDescription('Stock leaves the warehouse and the cost of goods is fixed at today\'s average cost.')
                 ->action(fn (SalesOrder $record) => $run($record, 'ship', 'shipped')),
             Action::make('complete')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:SalesOrder'))
                 ->label('Mark completed')
                 ->icon(Heroicon::OutlinedCheckCircle)
                 ->color('success')
@@ -82,6 +84,7 @@ class SalesOrderResource extends Resource
                 ->modalDescription('Open orders are shipped first (stock out), then completed.')
                 ->action(fn (SalesOrder $record) => $run($record, 'complete', 'completed')),
             Action::make('cancel')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:SalesOrder'))
                 ->label('Cancel')
                 ->icon(Heroicon::OutlinedXCircle)
                 ->color('gray')
@@ -90,6 +93,7 @@ class SalesOrderResource extends Resource
                 ->modalDescription('If the goods already left, they are booked back into stock. Revenue no longer counts.')
                 ->action(fn (SalesOrder $record) => $run($record, 'cancel', 'cancelled')),
             Action::make('return')
+                ->authorize(fn () => (bool) auth()->user()?->can('Update:SalesOrder'))
                 ->label('Customer return')
                 ->icon(Heroicon::OutlinedArrowUturnLeft)
                 ->color('danger')

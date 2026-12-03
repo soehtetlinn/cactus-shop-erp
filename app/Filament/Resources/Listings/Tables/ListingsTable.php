@@ -23,10 +23,14 @@ class ListingsTable
                 TextColumn::make('created_at')->label('Created')->date()->sortable(),
                 TextColumn::make('sku')->label('SKU')->searchable()->weight('bold'),
                 TextColumn::make('title_th')->label('Title (Thai)')->searchable()->wrap()->limit(60),
-                TextInputColumn::make('cost')->label('Cost ฿')->type('number')->rules(['nullable', 'numeric', 'min:0']),
-                TextInputColumn::make('price_tiktok')->label('TikTok ฿')->type('number')->rules(['nullable', 'numeric', 'min:0']),
-                TextInputColumn::make('price_shopee')->label('Shopee ฿')->type('number')->rules(['nullable', 'numeric', 'min:0'])->toggleable(),
-                TextInputColumn::make('price_lazada')->label('Lazada ฿')->type('number')->rules(['nullable', 'numeric', 'min:0'])->toggleable(),
+                TextInputColumn::make('cost')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Listing'))->label('Cost ฿')->type('number')->rules(['nullable', 'numeric', 'min:0']),
+                TextInputColumn::make('price_tiktok')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Listing'))->label('TikTok ฿')->type('number')->rules(['nullable', 'numeric', 'min:0']),
+                TextInputColumn::make('price_shopee')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Listing'))->label('Shopee ฿')->type('number')->rules(['nullable', 'numeric', 'min:0'])->toggleable(),
+                TextInputColumn::make('price_lazada')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Listing'))->label('Lazada ฿')->type('number')->rules(['nullable', 'numeric', 'min:0'])->toggleable(),
                 TextColumn::make('variants')
                     ->label('Variants')
                     ->state(fn (Listing $record) => count($record->variants ?? []))

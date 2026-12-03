@@ -53,11 +53,15 @@ class ExpenseResource extends Resource
             ->striped()
             ->columns([
                 TextColumn::make('date')->date()->sortable(),
-                SelectColumn::make('category')->options(Expense::CATEGORIES)->selectablePlaceholder(false),
-                SelectColumn::make('platform')->options(SalesOrder::PLATFORMS)->placeholder('—'),
-                TextInputColumn::make('amount')->type('number')->rules(['required', 'numeric', 'min:0'])
+                SelectColumn::make('category')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Expense'))->options(Expense::CATEGORIES)->selectablePlaceholder(false),
+                SelectColumn::make('platform')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Expense'))->options(SalesOrder::PLATFORMS)->placeholder('—'),
+                TextInputColumn::make('amount')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Expense'))->type('number')->rules(['required', 'numeric', 'min:0'])
                     ->summarize(Sum::make()->money('THB')->label('Total')),
-                TextInputColumn::make('note'),
+                TextInputColumn::make('note')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Expense')),
             ])
             ->filters([
                 SelectFilter::make('category')->options(Expense::CATEGORIES),
