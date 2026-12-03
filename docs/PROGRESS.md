@@ -1,6 +1,6 @@
 # Cactus Shop ERP – progress log
 
-Last updated: 2026-12-04 (Bangkok)
+Last updated: 2026-12-04 03:40 (Bangkok)
 
 ## Done (all pushed to origin/main, no AI trailers)
 - **Phase A – ERP core**: products/variants, stock ledger, 1688 POs with landed cost, marketplace sales orders,
@@ -23,10 +23,24 @@ Last updated: 2026-12-04 (Bangkok)
   *Create variants* (cost = CNY price × rate + cargo), listing action *Find on 1688 (AI)* (Gemini vision →
   Chinese search words + 1688 search links), `POST /api/sourcing/offers` for n8n (Bearer `SOURCING_API_TOKEN`).
   1688 login/slider checks are never bypassed: the user pastes page source instead.
-- Tests: 34 passing (`php artisan test`).
+- **Production smoke test (2026-12-04)**: full `docker-compose.prod.yml` stack on this PC with
+  `docker/prod/compose.localtest.yml` (Caddy `tls internal` on 8443 app / 8444 n8n / 8445 storefront).
+  All 7 containers healthy; `/up`, `/admin/login`, `/api/shop/catalog`, `/auth/pending`, n8n → 200; secure cookies;
+  migrations + seeders ran; product → catalog → `storefront:build` → product page served by Caddy; auto-posting worked.
+  Fixed: storefront-dist volume (permission denied as www-data) and queue/scheduler healthchecks (inherited
+  FrankenPHP admin check). Torn down afterwards (`down -v`).
+- **ARM64 (Oracle A1)**: build check under QEMU started 2026-12-03 20:31 UTC (result recorded below when finished).
+- **Sheet migration**: `php artisan shop:import-sheet file.xlsx [--dry-run]` imports the Google Sheet export
+  (Products / Stock In / Orders) with original dates, cancelled & returned orders, idempotent, unknown-SKU summary.
+- **n8n**: `deploy/n8n/photo-to-1688-matches.json` (Telegram TEST bot → Gemini keywords → Apify 1688 search →
+  `/api/sourcing/offers` → Telegram reply), placeholder credentials, verified it imports into a clean n8n;
+  Burmese guide `deploy/n8n/README.md`. Not imported into the running n8n.
+- Tests: 36 passing (`php artisan test`).
 
 ## Resume point (exact next steps)
 1. Deploy when the Oracle VM exists: follow README → Production. Use sslip.io hostnames until a domain is bought.
+   Then: `shop:admin`, fill Settings, export the Google Sheet as .xlsx and run `shop:import-sheet --dry-run` then for real.
+   Import the n8n workflow (deploy/n8n) with the TEST bot first.
 2. Optional: host `storefront-dist/` (Cloudflare Pages / Netlify free, or uncomment the Caddy block in
    `docker/prod/Caddyfile` and mount the folder).
 3. Optional: n8n workflow that sends 1688 offers to `/api/sourcing/offers`; point the Telegram Mini App at
@@ -43,4 +57,5 @@ Last updated: 2026-12-04 (Bangkok)
 
 ## Open questions for the owner
 - Domain name (later) — sslip.io works for now.
-- Is the shop VAT-registered? If yes, auto-posting should split 7% VAT.
+- Is the shop VAT-registered? (asked separately; VAT stays OFF until answered — accounts 1301/2201 are ready).
+- Which Apify actor to use for 1688 search (free-plan credits are limited).
