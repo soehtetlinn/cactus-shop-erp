@@ -29,7 +29,7 @@ Last updated: 2026-12-04 03:40 (Bangkok)
   migrations + seeders ran; product → catalog → `storefront:build` → product page served by Caddy; auto-posting worked.
   Fixed: storefront-dist volume (permission denied as www-data) and queue/scheduler healthchecks (inherited
   FrankenPHP admin check). Torn down afterwards (`down -v`).
-- **ARM64 (Oracle A1)**: build check under QEMU started 2026-12-03 20:31 UTC (result recorded below when finished).
+- **ARM64 (Oracle A1)**: `docker buildx build --platform linux/arm64` of docker/prod/Dockerfile **succeeded** (2026-12-04, ~48 min under QEMU on this PC; on a real A1 it is much faster). Image runs under arm64: `php artisan --version` OK; extensions loaded: pdo_mysql, redis, intl, zip, gd, bcmath, pcntl, opcache, exif. Image was not pushed anywhere.
 - **Sheet migration**: `php artisan shop:import-sheet file.xlsx [--dry-run]` imports the Google Sheet export
   (Products / Stock In / Orders) with original dates, cancelled & returned orders, idempotent, unknown-SKU summary.
 - **n8n**: `deploy/n8n/photo-to-1688-matches.json` (Telegram TEST bot → Gemini keywords → Apify 1688 search →
