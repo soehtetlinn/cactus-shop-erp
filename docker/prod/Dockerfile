@@ -6,6 +6,10 @@ FROM dunglas/frankenphp:1-php8.5-bookworm
 RUN install-php-extensions pdo_mysql redis intl zip gd bcmath pcntl opcache exif \
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
+# Thai fonts for the listing image cards (app/Marketing/ListingImage.php)
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-thai-tlwg \
+ && rm -rf /var/lib/apt/lists/*
+
 COPY docker/prod/php.ini "$PHP_INI_DIR/conf.d/zz-cactus.ini"
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
