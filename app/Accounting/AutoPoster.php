@@ -27,6 +27,10 @@ use Illuminate\Support\Facades\Log;
  *  Payout             Dr 1102 Bank                   Cr 11xx Receivable
  *  Expense            Dr 52xx Expense                Cr 1102 Bank (setting)
  *  Stock adjustment   Dr/Cr 1201 Inventory  vs 5102 Adjustments (opening stock: 3101 Capital)
+ *
+ *  VAT (setting vat_registered = 1, off by default): prices are VAT-inclusive. Sales are split into
+ *  41xx net + 2201 Output VAT; platform fees and expenses into net + 1301 Input VAT.
+ *  Purchases (imports) are not split: import VAT is paid at customs on its own document.
  */
 class AutoPoster
 {
@@ -42,6 +46,23 @@ class AutoPoster
     public static function enabled(): bool
     {
         return (string) Setting::get('accounting_auto_post', '1') === '1' && Account::query()->exists();
+    }
+
+    public static function vatEnabled(): bool
+    {
+        return (string) Setting::get('vat_registered', '0') === '1';
+    }
+
+    /** Split a VAT-inclusive amount into [net, vat]. [gross, 0] while VAT is off. */
+    public static function vatSplit(float $gross): array
+    {
+        if (! self::vatEnabled() || $gross == 0.0) {
+            return [round($gross, 2), 0.0];
+        }
+        $rate = (float) Setting::get('vat_rate', '7');
+        $vat = round($gross * $rate / (100 + $rate), 2);
+
+        return [round($gross - $vat, 2), $vat];
     }
 
     public static function platformAccounts(?string $platform): array
@@ -72,11 +93,15 @@ class AutoPoster
         $fee = round((float) $order->fee_amount, 2);
         $shipping = round((float) $order->shipping_fee, 2);
         $cogs = round((float) $order->cogs, 2);
+        [$net, $outputVat] = self::vatSplit($total);
+        [$feeNet, $feeVat] = self::vatSplit($fee);
 
         return $this->book('SAL', $order->shipped_at ?? now(), $order->order_no, "{$order->platform} order {$order->order_no}", $order, 'sale', [
             [$receivable, $total, 0, 'Sale'],
-            [$sales, 0, $total, 'Sale'],
-            ['5201', $fee, 0, 'Platform fee'],
+            [$sales, 0, $net, 'Sale'],
+            ['2201', 0, $outputVat, 'Output VAT'],
+            ['5201', $feeNet, 0, 'Platform fee'],
+            ['1301', $feeVat, 0, 'Input VAT on platform fee'],
             [$receivable, 0, $fee, 'Platform fee'],
             ['5202', $shipping, 0, 'Shipping paid by shop'],
             [$receivable, 0, $shipping, 'Shipping paid by shop'],
@@ -108,9 +133,11 @@ class AutoPoster
         $paidFrom = (string) Setting::get('expense_paid_from', '1102');
         $journal = $paidFrom === '1101' ? 'CSH' : 'BNK';
         $amount = round((float) $expense->amount, 2);
+        [$net, $inputVat] = self::vatSplit($amount);
 
         return $this->book($journal, $expense->date ?? now(), 'EXP-'.$expense->id, trim(($expense->note ?? '').' ('.$expense->category.')'), $expense, 'expense', [
-            [$account, $amount, 0, $expense->note],
+            [$account, $net, 0, $expense->note],
+            ['1301', $inputVat, 0, 'Input VAT'],
             [$paidFrom, 0, $amount, $expense->note],
         ], $expense->platform);
     }

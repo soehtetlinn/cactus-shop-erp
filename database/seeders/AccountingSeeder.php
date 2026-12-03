@@ -73,6 +73,8 @@ class AccountingSeeder extends Seeder
             ]);
         }
 
+        Setting::firstOrCreate(['key' => 'vat_registered'], ['value' => '0', 'description' => 'Shop is VAT-registered: split 7% VAT out of sales (Output VAT 2201) and out of platform fees / expenses (Input VAT 1301). 1 = yes, 0 = no (default)']);
+        Setting::firstOrCreate(['key' => 'vat_rate'], ['value' => '7', 'description' => 'VAT rate in percent, used only when vat_registered = 1']);
         Setting::firstOrCreate(['key' => 'accounting_auto_post'], ['value' => '1', 'description' => 'Post journal entries automatically for receipts, shipments, returns, expenses, payouts and stock adjustments (1 = yes, 0 = no)']);
         Setting::firstOrCreate(['key' => 'accounting_lock_date'], ['value' => '', 'description' => 'Lock date (YYYY-MM-DD). Nothing can be posted on or before it.']);
         Setting::firstOrCreate(['key' => 'expense_paid_from'], ['value' => '1102', 'description' => 'Account code expenses are paid from (1102 bank, 1101 cash)']);

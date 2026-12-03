@@ -95,6 +95,38 @@ class AccountingTest extends TestCase
         $this->assertEquals(118.34, app(Reports::class)->profitAndLoss(null, null)['net_profit']);
     }
 
+    public function test_vat_is_off_by_default_and_splits_output_and_input_vat_when_on(): void
+    {
+        $this->assertSame('0', Setting::get('vat_registered'));
+        $v = $this->variant();
+        StockMove::create(['product_variant_id' => $v->id, 'qty' => 5, 'type' => 'adjustment', 'reference' => 'Opening stock', 'unit_cost' => 50]);
+
+        Setting::where('key', 'vat_registered')->update(['value' => '1']);
+        \Illuminate\Support\Facades\Cache::forget('settings.all');
+
+        // 107 incl. VAT -> 100 sales + 7 Output VAT; fee 17% = 18.19 -> 17.00 + 1.19 Input VAT
+        $order = SalesOrder::create(['platform' => 'TikTok', 'order_no' => 'V-1', 'ordered_at' => now()]);
+        $order->lines()->create(['product_variant_id' => $v->id, 'qty' => 1, 'unit_price' => 107]);
+        $order->ship();
+        $this->assertEquals(100.00, $this->bal('4101'));
+        $this->assertEquals(7.00, $this->bal('2201'));
+        $this->assertEquals(17.00, $this->bal('5201'));
+        $this->assertEquals(1.19, $this->bal('1301'));
+        $this->assertEquals(88.81, $this->bal('1111'));
+
+        // Expense 214 incl. VAT -> 200 + 14 Input VAT
+        Expense::create(['date' => now(), 'category' => 'packaging', 'amount' => 214]);
+        $this->assertEquals(200.00, $this->bal('5204'));
+        $this->assertEquals(15.19, $this->bal('1301'));
+
+        // Return reverses the VAT too
+        $order->markReturned();
+        $this->assertEquals(0.00, $this->bal('2201'));
+        foreach (JournalEntry::posted()->get() as $e) {
+            $this->assertTrue($e->isBalanced(), "Entry {$e->number} unbalanced");
+        }
+    }
+
     public function test_return_reverses_sale_and_expense_edit_reposts(): void
     {
         $v = $this->variant();
