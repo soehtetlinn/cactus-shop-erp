@@ -1,6 +1,6 @@
 # Production stack for one small VM (tested images are multi-arch: amd64 + arm64 / Oracle Ampere A1).
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
-# All settings come from .env.production (never commit it). See deploy/README.md.
+# All settings come from .env.production (never commit it). See README.md (Production).
 
 x-app: &app
   build:

@@ -50,6 +50,7 @@ class ListingsTable
             ])
             ->recordActions([
                 ListingResource::approveAction(),
+                ListingResource::find1688Action(),
                 EditAction::make(),
             ])
             ->toolbarActions([

@@ -13,7 +13,8 @@ class ManageSourcingCandidates extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            SourcingCandidateResource::findAction(),
+            CreateAction::make()->label('Add by hand'),
         ];
     }
 }

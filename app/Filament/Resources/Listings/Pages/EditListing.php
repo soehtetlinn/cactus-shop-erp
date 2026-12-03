@@ -13,6 +13,7 @@ class EditListing extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ListingResource::find1688Action(),
             ListingResource::approveAction()->after(fn () => $this->refreshFormData(['status', 'approved'])),
             DeleteAction::make(),
         ];

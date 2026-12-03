@@ -1,58 +1,60 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Cactus Shop ERP
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A small Odoo-style ERP for an online shop selling on TikTok Shop, Shopee and Lazada,
+built with Laravel 13 + Filament 5. Excel-like tables, Excel/CSV import and export.
 
-## About Laravel
+## Modules
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Area | What it does |
+| --- | --- |
+| Inventory | Products with Size/Color variants, stock ledger, low-stock alerts, stock counts |
+| Purchasing | 1688 purchase orders with landed cost (CNY rate + cargo per kg), suppliers, **1688 matches** (find sizes/colours of an offer, create variants) |
+| Sales | Marketplace orders with fees, shipping, profit; ship / complete / cancel / return |
+| Marketing | Website & SEO fields, SEO score, AI title ideas (Gemini), keywords, content calendar, ad campaigns (ROAS) |
+| Accounting | Thai SME chart of accounts, journals, double-entry journal entries with lock date, automatic posting, GL / trial balance / P&L / balance sheet (Excel, PDF) |
+| Settings | Users with roles (Admin, Manager, Staff, Accountant, Viewer), Google sign-in with admin approval |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Public outputs:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+* `GET /api/shop/catalog` – read-only product catalog (JSON, CORS, cached 5 min) for the Telegram Mini App and the website.
+* `php artisan storefront:build` – static Thai/English website in `storefront-dist/` (product pages, schema.org, sitemap). Rebuilt nightly by the scheduler.
+* `POST /api/sourcing/offers` – n8n sends a 1688 offer (link and/or page source); needs `Authorization: Bearer $SOURCING_API_TOKEN`.
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Local development (Docker / Sail)
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env            # fill APP_KEY with: php artisan key:generate
+docker compose up -d
+docker compose exec -u sail laravel.test php artisan migrate --seed
+docker compose exec -u sail laravel.test php artisan shop:admin    # create your Admin (you type the password)
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+App: http://localhost:8088/admin · Tests: `docker compose exec -u sail laravel.test php artisan test`
 
-## Contributing
+Optional keys in `.env`: `GOOGLE_CLIENT_ID/SECRET` (Google sign-in), `GEMINI_API_KEY` (AI titles, photo → 1688 search words), `SOURCING_API_TOKEN` (n8n endpoint).
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Google sign-in (free, no billing)
 
-## Code of Conduct
+Google Cloud Console → APIs & Services → OAuth consent screen: *External*, publishing status *Testing*, add your Google accounts as test users.
+Credentials → Create OAuth client ID → *Web application* → Authorized redirect URI:
+`http://localhost:8088/auth/google/callback` (and `https://<APP_DOMAIN>/auth/google/callback` for the server).
+Put the client ID and secret into `.env`. New Google accounts wait on Settings → Users until an Admin approves them.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Production (Oracle Cloud Always Free, Ubuntu 24.04 arm64)
 
-## Security Vulnerabilities
+Files: `docker-compose.prod.yml` (app on FrankenPHP, queue, scheduler, MySQL, Redis, n8n, Caddy with automatic HTTPS), `docker/prod/`, `.env.production.example`, `deploy/`.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+git clone https://github.com/<you>/cactus-shop-erp.git && cd cactus-shop-erp
+bash deploy/server-setup.sh          # Docker, firewall 80/443, nightly backup cron
+cp .env.production.example .env.production && nano .env.production
+bash deploy/deploy.sh                # build + start (safe to re-run for updates)
+docker compose -f docker-compose.prod.yml --env-file .env.production exec app php artisan shop:admin
+```
 
-## License
+* No domain yet: use `erp.<ip-with-dashes>.sslip.io` and `n8n.<ip-with-dashes>.sslip.io` (see `.env.production.example`).
+* Oracle console: add Ingress rules for TCP 80 and 443 on the VCN security list.
+* Moving n8n: copy the old `N8N_ENCRYPTION_KEY` so saved credentials keep working.
+* Backups: `deploy/backup.sh` (MySQL dump, n8n data, uploads) runs nightly, keeps 14 days in `~/backups`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Progress notes and the resume point live in [docs/PROGRESS.md](docs/PROGRESS.md).
