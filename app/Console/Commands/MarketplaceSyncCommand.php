@@ -24,6 +24,11 @@ class MarketplaceSyncCommand extends Command
             $this->warn("Expiry alert sent for {$platform}");
         }
 
+        $announced = app(\App\Telegram\OrderNotifier::class)->run();
+        if ($announced) {
+            $this->line("Telegram: {$announced} new order(s) announced");
+        }
+
         return self::SUCCESS;
     }
 }

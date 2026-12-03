@@ -92,6 +92,51 @@ class Gemini
         ];
     }
 
+    /**
+     * Marketplace copy for a new product from its photo and the owner's caption (JSON schema output).
+     *
+     * @return array{title_th: string, description_th: string, name_en: string, name_my: string, category: string}
+     */
+    public function draftListing(string $caption, ?string $imageBytes = null, string $mime = 'image/jpeg'): array
+    {
+        if (! self::enabled()) {
+            throw new \RuntimeException('Gemini is not set up: add GEMINI_API_KEY to .env.');
+        }
+        $model = config('services.gemini.model', 'gemini-2.5-flash');
+        $prompt = 'You write listings for a Thai online shop on TikTok Shop, Shopee and Lazada. '
+            .'From the photo and the owner note, return: title_th (Thai marketplace title, 40-80 characters, main keyword first, no emojis, '
+            .'no shop or person names, no false claims), description_th (Thai, 3-6 short lines with material, fit, use, care), '
+            .'name_en (short English product name), name_my (short Burmese product name), category (one or two English words). '
+            ."Owner note: \"".mb_substr($caption, 0, 500)."\"";
+        $str = ['type' => 'STRING'];
+        $parts = [['text' => $prompt]];
+        if ($imageBytes) {
+            array_unshift($parts, ['inline_data' => ['mime_type' => $mime, 'data' => base64_encode($imageBytes)]]);
+        }
+
+        $response = Http::timeout(60)->retry(2, 1500, throw: false)
+            ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
+            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
+                'contents' => [['parts' => $parts]],
+                'generationConfig' => [
+                    'temperature' => 0.6,
+                    'responseMimeType' => 'application/json',
+                    'responseSchema' => [
+                        'type' => 'OBJECT',
+                        'properties' => ['title_th' => $str, 'description_th' => $str, 'name_en' => $str, 'name_my' => $str, 'category' => $str],
+                        'required' => ['title_th', 'description_th', 'name_en', 'name_my', 'category'],
+                    ],
+                ],
+            ]);
+        if ($response->failed()) {
+            throw new \RuntimeException('Gemini request failed ('.$response->status().').');
+        }
+        $json = json_decode((string) data_get($response->json(), 'candidates.0.content.parts.0.text', ''), true) ?: [];
+
+        return collect(['title_th', 'description_th', 'name_en', 'name_my', 'category'])
+            ->mapWithKeys(fn ($k) => [$k => trim((string) ($json[$k] ?? ''))])->all();
+    }
+
     /** 1688 search page link for a Chinese keyword (1688 expects GBK encoding). */
     public static function search1688Url(string $keyword): string
     {
