@@ -38,7 +38,7 @@ class AdminPanelProvider extends PanelProvider
                 FilamentShieldPlugin::make()->navigationGroup('Settings'),
             ])
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn () => view('filament.auth.google-button'))
-            ->navigationGroups(['Sales', 'Inventory', 'Purchasing', 'Accounting', 'Settings'])
+            ->navigationGroups(['Sales', 'Inventory', 'Purchasing', 'Marketing', 'Accounting', 'Settings'])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([

@@ -8,3 +8,17 @@
 	encode zstd gzip
 	reverse_proxy n8n:5678
 }
+
+# Optional: serve the static storefront from this VM as well.
+# 1) set STOREFRONT_DOMAIN in .env.production and add it to the caddy service environment,
+# 2) mount ./storefront-dist at /srv/storefront in the caddy service, 3) uncomment:
+# {$STOREFRONT_DOMAIN} {
+# 	encode zstd gzip
+# 	root * /srv/storefront
+# 	try_files {path} {path}/index.html
+# 	file_server
+# 	handle_errors {
+# 		rewrite * /404.html
+# 		file_server
+# 	}
+# }

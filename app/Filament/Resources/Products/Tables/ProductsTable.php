@@ -32,10 +32,15 @@ class ProductsTable
                 TextColumn::make('on_hand')->label('Total stock')->numeric()->sortable(),
                 ToggleColumn::make('active')
                     ->disabled(fn () => ! auth()->user()?->can('Update:Product')),
+                ToggleColumn::make('published')->label('On website')
+                    ->disabled(fn () => ! auth()->user()?->can('Update:Product')),
+                TextColumn::make('seo_score')->label('SEO')->state(fn ($record) => $record->seoReport()['score'])->suffix('/100')->badge()
+                    ->color(fn ($state) => $state >= 80 ? 'success' : ($state >= 50 ? 'warning' : 'danger'))->toggleable(),
                 TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 TernaryFilter::make('active'),
+                TernaryFilter::make('published')->label('On website'),
             ])
             ->recordActions([
                 EditAction::make(),

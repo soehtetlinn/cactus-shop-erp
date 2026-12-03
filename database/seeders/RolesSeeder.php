@@ -27,6 +27,8 @@ class RolesSeeder extends Seeder
 
     private const ACCOUNTING = ['Account', 'Journal', 'JournalEntry', 'Payout'];
 
+    private const MARKETING = ['Keyword', 'ContentPost', 'AdCampaign'];
+
     private const ADMIN_ONLY = ['Setting', 'Warehouse', 'ImportLog', 'User', 'Role'];
 
     private const REPORTS = ['View:ProfitReport', 'View:ShopStats', 'View:PlatformSummary', 'View:LowStockVariants'];
@@ -41,10 +43,12 @@ class RolesSeeder extends Seeder
                 ...$this->perms(self::EDIT, ['Setting', 'Warehouse']),
                 ...$this->perms(self::READ, ['ImportLog', 'User']),
                 ...$this->perms(self::CRUD, self::ACCOUNTING),
+                ...$this->perms(self::CRUD, self::MARKETING),
                 ...self::REPORTS, 'View:AccountingReports',
             ],
             'Staff' => [
                 ...$this->perms(self::EDIT, self::OPERATIONS),
+                ...$this->perms(self::EDIT, self::MARKETING),
                 ...$this->perms(self::READ, ['Warehouse']),
                 'View:ShopStats', 'View:LowStockVariants',
             ],
@@ -56,7 +60,7 @@ class RolesSeeder extends Seeder
                 ...self::REPORTS, 'View:AccountingReports',
             ],
             'Viewer' => [
-                ...$this->perms(self::READ, [...self::OPERATIONS, ...self::MONEY, 'Warehouse']),
+                ...$this->perms(self::READ, [...self::OPERATIONS, ...self::MONEY, ...self::MARKETING, 'Warehouse']),
                 'View:ShopStats', 'View:LowStockVariants',
             ],
         ];

@@ -11,9 +11,81 @@ use Illuminate\Support\Str;
 /** Product template (Odoo-style). Sellable units are its variants. */
 class Product extends Model
 {
-    protected $fillable = ['name', 'sku_prefix', 'category', 'description', 'image_path', 'active'];
+    protected $fillable = ['name', 'name_en', 'name_my', 'sku_prefix', 'category', 'description', 'description_en', 'description_my',
+        'image_path', 'photos', 'active', 'published', 'slug', 'compare_at_price', 'badge', 'sort',
+        'url_tiktok', 'url_shopee', 'url_lazada', 'seo_title', 'seo_description', 'focus_keyword'];
 
-    protected $casts = ['active' => 'boolean'];
+    protected $attributes = ['published' => false, 'sort' => 0];
+
+    protected $casts = ['active' => 'boolean', 'published' => 'boolean', 'photos' => 'array', 'compare_at_price' => 'decimal:2'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Product $product) {
+            if (blank($product->slug) && $product->published) {
+                $product->slug = static::uniqueSlug($product->name_en ?: $product->sku_prefix ?: $product->name, $product->id);
+            }
+        });
+    }
+
+    public static function uniqueSlug(string $source, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($source) ?: 'product';
+        $slug = $base;
+        $i = 2;
+        while (static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists()) {
+            $slug = $base.'-'.$i++;
+        }
+
+        return $slug;
+    }
+
+    public function scopeVisible($query)
+    {
+        return $query->where('active', true)->where('published', true);
+    }
+
+    /** All photo paths/URLs: main image first, then the gallery. */
+    public function photoList(): array
+    {
+        return array_values(array_unique(array_filter([$this->image_path, ...($this->photos ?? [])])));
+    }
+
+    /** Turn a stored path or URL into a full public URL. */
+    public static function publicUrl(?string $path, ?string $base = null): ?string
+    {
+        if (blank($path)) {
+            return null;
+        }
+        if (Str::startsWith($path, ['http://', 'https://'])) {
+            return $path;
+        }
+
+        return rtrim($base ?? config('app.url'), '/').'/storage/'.ltrim(Str::after($path, 'storage/'), '/');
+    }
+
+    /** Simple on-page SEO score (0–100) with tips. */
+    public function seoReport(): array
+    {
+        $title = $this->seo_title ?: $this->name;
+        $desc = (string) ($this->seo_description ?: Str::limit(strip_tags((string) $this->description), 160, ''));
+        $kw = Str::lower((string) $this->focus_keyword);
+        $checks = [
+            'Has a focus keyword' => filled($kw),
+            'Keyword in title' => filled($kw) && Str::contains(Str::lower($title), $kw),
+            'Keyword in description' => filled($kw) && Str::contains(Str::lower($desc.' '.$this->description), $kw),
+            'Title 20–70 characters' => mb_strlen($title) >= 20 && mb_strlen($title) <= 70,
+            'Meta description 70–160 characters' => mb_strlen($desc) >= 70 && mb_strlen($desc) <= 160,
+            'Description at least 300 characters' => mb_strlen(strip_tags((string) $this->description)) >= 300,
+            'At least 3 photos' => count($this->photoList()) >= 3,
+            'English name for the EN page' => filled($this->name_en),
+            'Has a marketplace link' => filled($this->url_tiktok) || filled($this->url_shopee) || filled($this->url_lazada),
+            'Has a category' => filled($this->category),
+        ];
+        $score = (int) round(100 * count(array_filter($checks)) / count($checks));
+
+        return ['score' => $score, 'checks' => $checks];
+    }
 
     public function variants(): HasMany
     {

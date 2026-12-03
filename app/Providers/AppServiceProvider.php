@@ -20,5 +20,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \App\Accounting\AccountingEvents::register();
+        \App\Storefront\CatalogEvents::register();
     }
 }
