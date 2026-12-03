@@ -29,3 +29,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /storefront-dist
+
+# Oracle launch settings (real OCIDs stay local)
+/deploy/oracle/oci-launch.env

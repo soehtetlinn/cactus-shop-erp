@@ -1,0 +1,88 @@
+#cloud-config
+# User-data for Oracle Cloud Ubuntu 24.04 (aarch64, VM.Standard.A1.Flex).
+# Installs Docker + compose, a "deploy" user (docker group, same SSH key as "ubuntu"), opens 80/443,
+# fail2ban, unattended upgrades, 4 GB swap, key-only SSH. Clones nothing and holds no secrets.
+# Progress on the VM: sudo tail -f /var/log/cloud-init-output.log   (done when /var/lib/cactus-ready exists)
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - fail2ban
+  - unattended-upgrades
+  - iptables-persistent
+  - netfilter-persistent
+
+ssh_pwauth: false
+disable_root: true
+
+users:
+  - default
+  - name: deploy
+    gecos: Cactus deploy
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-cactus-hardening.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      PubkeyAuthentication yes
+  - path: /etc/fail2ban/jail.d/sshd.local
+    permissions: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      maxretry = 5
+      findtime = 10m
+      bantime = 1h
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+
+runcmd:
+  # --- 4 GB swap --------------------------------------------------------------
+  - [bash, -c, 'if [ ! -f /swapfile ]; then fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab; fi']
+  - [bash, -c, 'echo "vm.swappiness=10" > /etc/sysctl.d/99-swap.conf && sysctl -p /etc/sysctl.d/99-swap.conf']
+
+  # --- Firewall: Oracle Ubuntu images REJECT everything except 22 in iptables ----------------
+  # Insert ACCEPT rules before the first REJECT in INPUT, then persist (before Docker adds its own chains).
+  - - bash
+    - -c
+    - |
+      set -e
+      pos=$(iptables -L INPUT --line-numbers -n | awk '$2=="REJECT" {print $1; exit}')
+      pos=${pos:-1}
+      for rule in "-p tcp --dport 80" "-p tcp --dport 443" "-p udp --dport 443"; do
+        iptables -C INPUT -m state --state NEW $rule -j ACCEPT 2>/dev/null || iptables -I INPUT "$pos" -m state --state NEW $rule -j ACCEPT
+      done
+      netfilter-persistent save
+  - [bash, -c, 'if ufw status 2>/dev/null | grep -q "Status: active"; then ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp; fi']
+
+  # --- Docker Engine + compose plugin (official repository) -----------------------------
+  - [bash, -c, 'install -m 0755 -d /etc/apt/keyrings && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && chmod a+r /etc/apt/keyrings/docker.asc']
+  - [bash, -c, 'echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list']
+  - [bash, -c, 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin']
+  - [systemctl, enable, --now, docker]
+
+  # --- deploy user: docker group + the same SSH key as the default ubuntu user -------------
+  - [usermod, -aG, docker, deploy]
+  - [usermod, -aG, docker, ubuntu]
+  - [bash, -c, 'install -d -m 700 -o deploy -g deploy /home/deploy/.ssh && cp /home/ubuntu/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys && chown deploy:deploy /home/deploy/.ssh/authorized_keys && chmod 600 /home/deploy/.ssh/authorized_keys']
+
+  # --- services -----------------------------------------------------------------------
+  - [systemctl, enable, --now, fail2ban]
+  - [systemctl, enable, --now, unattended-upgrades]
+  - [bash, -c, 'sshd -t && systemctl restart ssh']
+  - [touch, /var/lib/cactus-ready]
+
+final_message: "cactus-erp cloud-init finished after $UPTIME seconds"
