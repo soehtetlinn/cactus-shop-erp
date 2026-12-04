@@ -12,7 +12,13 @@ $Shape = 'VM.Standard.A1.Flex'
 $Configs = @('{"ocpus":4,"memoryInGBs":24}', '{"ocpus":2,"memoryInGBs":12}', '{"ocpus":1,"memoryInGBs":6}')
 
 if (-not (Test-Path $EnvFile)) { Write-Error "Missing $EnvFile - copy oci-launch.env.example and fill it in."; exit 1 }
-if (-not (Get-Command oci -ErrorAction SilentlyContinue)) { Write-Error 'OCI CLI not found - see README-oracle.md'; exit 1 }
+# OCI CLI: on PATH, or the isolated venv at ~\.oci\cli-venv
+$Oci = (Get-Command oci -ErrorAction SilentlyContinue).Source
+if (-not $Oci) {
+    $venvOci = Join-Path $env:USERPROFILE '.oci\cli-venv\Scripts\oci.exe'
+    if (Test-Path $venvOci) { $Oci = $venvOci }
+}
+if (-not $Oci) { Write-Error 'OCI CLI not found - see README-oracle.md'; exit 1 }
 
 $cfg = @{}
 foreach ($line in Get-Content $EnvFile) {
@@ -28,7 +34,7 @@ $OciProfile = if ($cfg['OCI_PROFILE']) { $cfg['OCI_PROFILE'] } else { 'DEFAULT' 
 if (-not (Test-Path $cfg['SSH_PUBLIC_KEY_PATH'])) { Write-Error "SSH public key not found: $($cfg['SSH_PUBLIC_KEY_PATH'])"; exit 1 }
 
 function Invoke-Oci([string[]]$OciArgs) {
-    $text = (& oci --profile $OciProfile @OciArgs 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    $text = (& $Oci --profile $OciProfile @OciArgs 2>&1 | ForEach-Object { "$_" }) -join "`n"
     return @{ Code = $LASTEXITCODE; Text = $text }
 }
 

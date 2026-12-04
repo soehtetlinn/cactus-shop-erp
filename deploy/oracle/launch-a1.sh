@@ -12,7 +12,10 @@ SHAPE="VM.Standard.A1.Flex"
 CONFIGS=('{"ocpus":4,"memoryInGBs":24}' '{"ocpus":2,"memoryInGBs":12}' '{"ocpus":1,"memoryInGBs":6}')
 
 [ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE - copy oci-launch.env.example and fill it in." >&2; exit 1; }
-command -v oci >/dev/null || { echo "OCI CLI not found - see README-oracle.md" >&2; exit 1; }
+# OCI CLI: on PATH, or the isolated venv at ~/.oci/cli-venv
+OCI=$(command -v oci || true)
+for c in "$HOME/.oci/cli-venv/Scripts/oci.exe" "$HOME/.oci/cli-venv/bin/oci"; do [ -z "$OCI" ] && [ -x "$c" ] && OCI="$c"; done
+[ -n "$OCI" ] || { echo "OCI CLI not found - see README-oracle.md" >&2; exit 1; }
 
 # Read KEY=VALUE lines without shell expansion (Windows paths keep their backslashes).
 while IFS='=' read -r key value; do
@@ -31,7 +34,7 @@ if command -v cygpath >/dev/null; then KEY_PATH="$(cygpath -u "$KEY_PATH")"; fi
 [ -f "$KEY_PATH" ] || { echo "SSH public key not found: $KEY_PATH" >&2; exit 1; }
 
 echo "Checking that no '$NAME' instance exists yet..."
-existing=$(oci --profile "$PROFILE" compute instance list --compartment-id "$COMPARTMENT_OCID" --display-name "$NAME" --all \
+existing=$("$OCI" --profile "$PROFILE" compute instance list --compartment-id "$COMPARTMENT_OCID" --display-name "$NAME" --all \
   --query 'data[?"lifecycle-state"!=`TERMINATED`].id' --raw-output 2>&1) || { echo "$existing" >&2; exit 1; }
 if [[ "$existing" == *ocid1.instance* ]]; then
   echo "An instance named '$NAME' already exists (not terminated): $existing" >&2
@@ -44,7 +47,7 @@ while true; do
   for cfg in "${CONFIGS[@]}"; do
     attempt=$((attempt + 1))
     echo "[$(date '+%H:%M:%S')] attempt $attempt: $SHAPE $cfg"
-    out=$(oci --profile "$PROFILE" compute instance launch \
+    out=$("$OCI" --profile "$PROFILE" compute instance launch \
       --compartment-id "$COMPARTMENT_OCID" \
       --availability-domain "$AVAILABILITY_DOMAIN" \
       --shape "$SHAPE" --shape-config "$cfg" \
@@ -59,7 +62,7 @@ while true; do
 
     if [[ $status -eq 0 && "$out" == *ocid1.instance* ]]; then
       id=$(grep -o 'ocid1\.instance[^" ]*' <<<"$out" | head -1)
-      ip=$(oci --profile "$PROFILE" compute instance list-vnics --instance-id "$id" --query 'data[0]."public-ip"' --raw-output)
+      ip=$("$OCI" --profile "$PROFILE" compute instance list-vnics --instance-id "$id" --query 'data[0]."public-ip"' --raw-output)
       echo
       echo "Created $NAME ($cfg)"
       echo "Instance: $id"
