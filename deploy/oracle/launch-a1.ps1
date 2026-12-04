@@ -2,8 +2,10 @@
 # Only VM.Standard.A1.Flex (4 OCPU/24 GB, then 2/12, then 1/6) - never any other shape or paid option.
 #  - Before EVERY attempt it lists instances and exits if any "cactus-erp" exists that is not terminated,
 #    so there can never be two. It stops for good after the first success.
-#  - Only "Out of host capacity" and 429 / TooManyRequests are retried; any other error stops the script.
-#  - Waits a random 120-300 s between attempts; on 429 the wait doubles (up to 15 min).
+#  - Retried: "Out of host capacity" (random 120-300 s wait), 429 / TooManyRequests (wait doubles up to 15 min),
+#    network/transport failures and HTTP 5xx (5 min wait; stops after 20 in a row).
+#  - Any other error (auth, quota/limit, invalid parameter, ...) stops the script with the reason in the log.
+#  - On success the IP and ssh command also go to deploy\oracle\A1-SUCCESS.txt (git-ignored).
 # Needs: OCI CLI configured (~/.oci/config) and deploy\oracle\oci-launch.env (copy the .example).
 # Run in a window:     powershell -ExecutionPolicy Bypass -File deploy\oracle\launch-a1.ps1
 # Run in background:   Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','deploy\oracle\launch-a1.ps1','-LogFile','deploy\oracle\launch-a1.log'
@@ -77,6 +79,8 @@ function Assert-NoInstance {
 $shapeFile = Join-Path $env:TEMP 'cactus-a1-shape.json'
 $attempt = 0
 $throttleWait = 0
+$netErrors = 0
+$SuccessFile = Join-Path $Dir 'A1-SUCCESS.txt'
 Write-Log "Started. Shape $Shape only, AD $($cfg['AVAILABILITY_DOMAIN'])."
 
 while ($true) {
@@ -106,10 +110,13 @@ while ($true) {
             if ($vnic) { $ip = $vnic.data[0].'public-ip' }
             Write-Log "SUCCESS: created $Name ($shapeCfg). Instance $id. Public IP $ip"
             Write-Log "SSH (wait ~5 min for cloud-init):  ssh -i C:\Users\dell\.ssh\oracle_cactus ubuntu@$ip"
+            $note = "Created $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ($shapeCfg)`r`nInstance: $id`r`nPublic IP: $ip`r`nssh -i C:\Users\dell\.ssh\oracle_cactus ubuntu@$ip`r`n"
+            [System.IO.File]::WriteAllText($SuccessFile, $note)
             exit 0
         }
 
         if ($r.Text -match '(?i)TooManyRequests|"status": *429') {
+            $netErrors = 0
             $throttleWait = if ($throttleWait -eq 0) { 240 } else { [Math]::Min(900, $throttleWait * 2) }
             Write-Log "  429 TooManyRequests - waiting ${throttleWait}s"
             Start-Sleep -Seconds $throttleWait
@@ -118,9 +125,24 @@ while ($true) {
 
         if ($r.Text -match '(?i)out of host capacity') {
             $throttleWait = 0
+            $netErrors = 0
             $wait = Get-Random -Minimum 120 -Maximum 301
             Write-Log "  Out of host capacity - waiting ${wait}s"
             Start-Sleep -Seconds $wait
+            continue
+        }
+
+        # Network / transport failures and HTTP 5xx: wait 5 min. The instance check at the top of the
+        # next attempt catches a timed-out request that did create the server.
+        if ($r.Text -match '(?i)ConnectTimeout|ReadTimeout|timed out|Connection ?Error|connection (reset|refused|aborted)|RemoteDisconnected|NewConnectionError|Name ?Resolution|getaddrinfo|Failed to resolve|Max retries exceeded|SSLError|"status": *5\d\d|InternalError|ServiceUnavailable|Bad ?Gateway|Gateway ?Timeout') {
+            $netErrors++
+            $first = ($r.Text -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 1)
+            if ($netErrors -ge 20) {
+                Write-Log "STOP: 20 network/5xx errors in a row. Last: $first"
+                exit 1
+            }
+            Write-Log "  network/5xx error ($netErrors in a row): $first - waiting 300s"
+            Start-Sleep -Seconds 300
             continue
         }
 

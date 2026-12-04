@@ -2,7 +2,8 @@
 # Keeps trying to create the Always Free Ampere A1 VM "cactus-erp" until Oracle has capacity.
 # Only VM.Standard.A1.Flex (4 OCPU/24 GB, then 2/12, then 1/6). Stop any time with Ctrl+C.
 # Checks before every attempt that no cactus-erp exists; stops after the first success.
-# Only "Out of host capacity" (random 120-300 s wait) and 429 (wait doubles up to 15 min) are retried.
+# Retried: "Out of host capacity" (random 120-300 s), 429 (wait doubles up to 15 min), network errors and HTTP 5xx
+# (5 min wait, stops after 20 in a row). Any other error stops. Success also goes to A1-SUCCESS.txt (git-ignored).
 # Needs: OCI CLI configured (~/.oci/config) and deploy/oracle/oci-launch.env (copy the .example).
 set -uo pipefail
 
@@ -46,6 +47,7 @@ assert_no_instance() {
 }
 
 throttle=0
+net_errors=0
 attempt=0
 while true; do
   for cfg in "${CONFIGS[@]}"; do
@@ -74,10 +76,12 @@ while true; do
       echo "Public IP: $ip"
       echo "SSH (wait ~5 min for cloud-init):  ssh -i ~/.ssh/oracle_cactus ubuntu@$ip"
       echo "Windows:  ssh -i C:\\Users\\dell\\.ssh\\oracle_cactus ubuntu@$ip"
+      printf 'Created %s (%s)\nInstance: %s\nPublic IP: %s\nssh -i ~/.ssh/oracle_cactus ubuntu@%s\n' "$(date '+%F %T')" "$cfg" "$id" "$ip" "$ip" > "$DIR/A1-SUCCESS.txt"
       exit 0
     fi
 
     if grep -qiE 'TooManyRequests|"status": *429' <<<"$out"; then
+      net_errors=0
       if [ "$throttle" -eq 0 ]; then throttle=240; else throttle=$((throttle * 2)); [ "$throttle" -gt 900 ] && throttle=900; fi
       echo "  429 TooManyRequests - waiting ${throttle}s"
       sleep "$throttle"
@@ -85,9 +89,18 @@ while true; do
     fi
     if grep -qi 'out of host capacity' <<<"$out"; then
       throttle=0
+      net_errors=0
       wait=$((120 + RANDOM % 181))
       echo "  Out of host capacity - waiting ${wait}s (Ctrl+C to stop)"
       sleep "$wait"
+      continue
+    fi
+    # Network / transport failures and HTTP 5xx: wait 5 min (the instance check catches a request that did succeed).
+    if grep -qiE 'ConnectTimeout|ReadTimeout|timed out|Connection ?Error|connection (reset|refused|aborted)|RemoteDisconnected|NewConnectionError|Name ?Resolution|getaddrinfo|Failed to resolve|Max retries exceeded|SSLError|"status": *5[0-9][0-9]|InternalError|ServiceUnavailable|Bad ?Gateway|Gateway ?Timeout' <<<"$out"; then
+      net_errors=$((net_errors + 1))
+      if [ "$net_errors" -ge 20 ]; then echo "STOP: 20 network/5xx errors in a row" >&2; echo "$out" >&2; exit 1; fi
+      echo "  network/5xx error ($net_errors in a row) - waiting 300s"
+      sleep 300
       continue
     fi
 
