@@ -32,3 +32,4 @@ Thumbs.db
 
 # Oracle launch settings (real OCIDs stay local)
 /deploy/oracle/oci-launch.env
+/deploy/oracle/launch-a1.log

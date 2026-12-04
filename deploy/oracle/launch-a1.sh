@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Keeps trying to create the Always Free Ampere A1 VM "cactus-erp" until Oracle has capacity.
 # Only VM.Standard.A1.Flex (4 OCPU/24 GB, then 2/12, then 1/6). Stop any time with Ctrl+C.
+# Checks before every attempt that no cactus-erp exists; stops after the first success.
+# Only "Out of host capacity" (random 120-300 s wait) and 429 (wait doubles up to 15 min) are retried.
 # Needs: OCI CLI configured (~/.oci/config) and deploy/oracle/oci-launch.env (copy the .example).
 set -uo pipefail
 
@@ -33,18 +35,21 @@ KEY_PATH="$SSH_PUBLIC_KEY_PATH"
 if command -v cygpath >/dev/null; then KEY_PATH="$(cygpath -u "$KEY_PATH")"; fi
 [ -f "$KEY_PATH" ] || { echo "SSH public key not found: $KEY_PATH" >&2; exit 1; }
 
-echo "Checking that no '$NAME' instance exists yet..."
-existing=$("$OCI" --profile "$PROFILE" compute instance list --compartment-id "$COMPARTMENT_OCID" --display-name "$NAME" --all \
-  --query 'data[?"lifecycle-state"!=`TERMINATED`].id' --raw-output 2>&1) || { echo "$existing" >&2; exit 1; }
-if [[ "$existing" == *ocid1.instance* ]]; then
-  echo "An instance named '$NAME' already exists (not terminated): $existing" >&2
-  echo "Delete it in the console first, or just use it. Nothing was launched." >&2
-  exit 1
-fi
+# Exit if a cactus-erp instance exists that is not terminated (checked before every attempt).
+assert_no_instance() {
+  local existing
+  existing=$("$OCI" --profile "$PROFILE" compute instance list --compartment-id "$COMPARTMENT_OCID" --display-name "$NAME" --all     --query 'data[?"lifecycle-state"!=`TERMINATED` && "lifecycle-state"!=`TERMINATING`].id' --raw-output 2>&1) || { echo "STOP: could not list instances: $existing" >&2; exit 1; }
+  if [[ "$existing" == *ocid1.instance* ]]; then
+    echo "STOP: '$NAME' already exists (not terminated): $existing. Nothing launched."
+    exit 0
+  fi
+}
 
+throttle=0
 attempt=0
 while true; do
   for cfg in "${CONFIGS[@]}"; do
+    assert_no_instance
     attempt=$((attempt + 1))
     echo "[$(date '+%H:%M:%S')] attempt $attempt: $SHAPE $cfg"
     out=$("$OCI" --profile "$PROFILE" compute instance launch \
@@ -72,9 +77,16 @@ while true; do
       exit 0
     fi
 
-    if grep -qiE 'out of host capacity|"status": *500|InternalError|TooManyRequests|"status": *429' <<<"$out"; then
-      wait=$((60 + RANDOM % 121))
-      echo "  no capacity / busy - waiting ${wait}s (Ctrl+C to stop)"
+    if grep -qiE 'TooManyRequests|"status": *429' <<<"$out"; then
+      if [ "$throttle" -eq 0 ]; then throttle=240; else throttle=$((throttle * 2)); [ "$throttle" -gt 900 ] && throttle=900; fi
+      echo "  429 TooManyRequests - waiting ${throttle}s"
+      sleep "$throttle"
+      continue
+    fi
+    if grep -qi 'out of host capacity' <<<"$out"; then
+      throttle=0
+      wait=$((120 + RANDOM % 181))
+      echo "  Out of host capacity - waiting ${wait}s (Ctrl+C to stop)"
       sleep "$wait"
       continue
     fi
