@@ -1,0 +1,9 @@
+# Run the production stack on the owner's Windows PC (until an Oracle VM exists), on top of docker-compose.micro.yml.
+# No Caddy: the app listens on 127.0.0.1:8091 and a Cloudflare quick tunnel gives it a public https URL.
+# Started by deploy\pc\start-pc.ps1 (secrets live in C:\Users\dell\cactus-pc\.env.production, outside the repo).
+services:
+  app:
+    ports:
+      - "127.0.0.1:8091:80"
+  caddy:
+    profiles: ["oracle-only"]
