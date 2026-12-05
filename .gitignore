@@ -34,3 +34,5 @@ Thumbs.db
 /deploy/oracle/oci-launch.env
 /deploy/oracle/launch-a1.log
 /deploy/oracle/A1-SUCCESS.txt
+/deploy/oracle/launch-micro.log
+/deploy/oracle/MICRO-SUCCESS.txt

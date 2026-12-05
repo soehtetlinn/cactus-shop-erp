@@ -106,6 +106,10 @@ Last updated: 2026-12-04 05:25 (Bangkok), verification 05:25
     `init-env.sh <ip>` writes `.env.production` (chmod 600) with random secrets on the server only.
     `ship-image.sh <ip>` builds amd64 on the PC and streams it with `docker save | gzip | ssh docker load`.
     `deploy-micro.sh` runs `up -d`; `backup-micro.sh` does the daily dump.
+  - 2026-12-05 19:01–19:24: the owner OK'd creating it, but the AMD micro is also "Out of host capacity" (5 tries).
+    `launch-micro.ps1` is now a retrier like the A1 one: log `deploy/oracle/launch-micro.log`, success file
+    `MICRO-SUCCESS.txt`. With `-AutoDeploy` it then runs `deploy/micro/auto-deploy.sh <ip>` unattended (setup, ship
+    the image, init-env, deploy, HTTPS check, RAM) and stops at the first failing step. Started 19:22 as PID 9712.
   - Local test on the PC (amd64 image, throwaway env): all services healthy, `/admin/login` and `/up` 200. RAM:
     mysql 198 MB, worker 107 MB, app 92 MB, caddy 11 MB, redis 8 MB, about 415 MB in total. Torn down with `down -v`.
 
