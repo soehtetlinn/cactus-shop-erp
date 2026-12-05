@@ -5,6 +5,8 @@
 # - Tunnel: cloudflared quick tunnel (new https://....trycloudflare.com URL on every start), log in cactus-pc\cloudflared.log.
 #   APP_URL is set to the new tunnel URL each time and the app is recreated.
 # - Data stays in Docker volumes cactus-pc_* (MySQL, uploads) across restarts.
+#   -LocalOnly: no tunnel, only http://localhost:8091 (APP_URL set to that).
+param([switch]$LocalOnly)
 $ErrorActionPreference = 'Continue'   # native tools write progress to stderr; exit codes are checked instead
 $Repo = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 $Work = Join-Path $env:USERPROFILE 'cactus-pc'
@@ -51,8 +53,18 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw 'image build failed' }
 }
 
+if ($LocalOnly) {
+    # Local only: no tunnel, nothing public. Stop a tunnel this script started earlier, if any.
+    $pidFile = Join-Path $Work 'cloudflared.pid'
+    if (Test-Path $pidFile) {
+        $old = Get-Process -Id ([int](Get-Content $pidFile)) -ErrorAction SilentlyContinue
+        if ($old -and $old.ProcessName -eq 'cloudflared') { Stop-Process -Id $old.Id -Force }
+        Remove-Item $pidFile
+    }
+    $url = "http://localhost:$Port"
+} else {
 Write-Step 'Starting Cloudflare quick tunnel'
-$cf = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source
+$cf =(Get-Command cloudflared -ErrorAction SilentlyContinue).Source
 if (-not $cf) { $cf = @("$env:ProgramFiles\cloudflared\cloudflared.exe", "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
 if (-not $cf) { throw 'cloudflared not found - install it: winget install --id Cloudflare.cloudflared' }
 $pidFile = Join-Path $Work 'cloudflared.pid'
@@ -70,6 +82,7 @@ for ($i = 0; $i -lt 60 -and -not $url; $i++) {
     if (Test-Path $cfLog) { $m = Select-String -Path $cfLog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1; if ($m) { $url = $m.Matches[0].Value } }
 }
 if (-not $url) { throw "No tunnel URL - see $cfLog" }
+}
 Set-EnvValue 'APP_URL' $url
 Set-EnvValue 'APP_DOMAIN' ($url -replace '^https://', '')
 Set-EnvValue 'GOOGLE_REDIRECT_URI' "$url/auth/google/callback"
@@ -95,5 +108,6 @@ for ($i = 0; $i -lt 20; $i++) {
 Set-Content (Join-Path $Work 'PUBLIC-URL.txt') "$url/admin"
 Write-Host ''
 Write-Host "Local:   http://localhost:$Port/admin" -ForegroundColor Green
-Write-Host "Public:  $url/admin   (check: $code)" -ForegroundColor Green
+if ($LocalOnly) { Write-Host "Check:   /admin/login -> $code (local only, nothing public)" -ForegroundColor Green }
+else { Write-Host "Public:  $url/admin   (check: $code)" -ForegroundColor Green }
 Write-Host "Admin:   docker $($compose -join ' ') exec app php artisan shop:admin" -ForegroundColor Yellow
