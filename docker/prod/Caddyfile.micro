@@ -1,0 +1,5 @@
+# Micro VM (docker-compose.micro.yml): ERP only, automatic HTTPS (Let's Encrypt) on APP_DOMAIN.
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:80
+}

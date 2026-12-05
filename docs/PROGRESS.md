@@ -92,10 +92,31 @@ Last updated: 2026-12-04 05:25 (Bangkok), verification 05:25
   shop:admin → Google OAuth → settings → sheet import → marketplaces → Telegram test/live → n8n → Mini App → static site →
   backups → Apps Script triggers last). Linked from the README.
 - Tests: 66 passing (`php artisan test`).
+- **Oracle A1 still unavailable (2026-12-05)**: 250+ "Out of host capacity" answers in Singapore since 2026-12-04.
+  `launch-a1.ps1` keeps retrying in the background (restarted 17:04 as PID 1644; it stops when the PC sleeps).
+- **AMD micro fallback prepared (2026-12-05)**, VM **not created yet** (needs the owner's explicit OK):
+  - `deploy/oracle/launch-micro.ps1` creates `cactus-micro`, shape `VM.Standard.E2.1.Micro` only (checked: offered in
+    AD-1), newest Ubuntu 24.04 Minimal x86_64, 50 GB boot volume, public IP. A1 100 GB + micro 50 GB stays under the
+    free 200 GB. The name is not `cactus-erp`, so the A1 retrier keeps running.
+  - `docker-compose.micro.yml` + `docker/prod/Caddyfile.micro`: no n8n; MySQL 8.4 with performance_schema off, 128M
+    buffer pool, 30 connections and no binlog; Redis 32 MB; one `worker` runs queue:work and schedule:work;
+    FrankenPHP 4 threads; mem_limits mysql 360M / app 280M / worker 200M / redis 48M / caddy 64M.
+  - `deploy/micro/server-setup-micro.sh` (2 GB swap with swappiness 10, apt upgrade, unattended-upgrades, key-only SSH,
+    iptables 80/443 persisted, Docker with logs capped at 3×10 MB, 03:30 backup cron).
+    `init-env.sh <ip>` writes `.env.production` (chmod 600) with random secrets on the server only.
+    `ship-image.sh <ip>` builds amd64 on the PC and streams it with `docker save | gzip | ssh docker load`.
+    `deploy-micro.sh` runs `up -d`; `backup-micro.sh` does the daily dump.
+  - Local test on the PC (amd64 image, throwaway env): all services healthy, `/admin/login` and `/up` 200. RAM:
+    mysql 198 MB, worker 107 MB, app 92 MB, caddy 11 MB, redis 8 MB, about 415 MB in total. Torn down with `down -v`.
 
 ## Resume point (exact next steps)
 **Start here: [docs/GO-LIVE-MM.md](GO-LIVE-MM.md)** — the owner's ordered go-live checklist.
 
+0a. Faster path, once the owner OKs it: `deploy\oracle\launch-micro.ps1`, then from Git Bash:
+    `scp -i ~/.ssh/oracle_cactus deploy/micro/server-setup-micro.sh ubuntu@IP:` and
+    `ssh ... bash server-setup-micro.sh`, then `bash deploy/micro/ship-image.sh IP`.
+    On the VM: `cd ~/cactus && bash deploy/micro/init-env.sh IP && bash deploy/micro/deploy-micro.sh`,
+    then `docker compose -f docker-compose.micro.yml --env-file .env.production exec app php artisan shop:admin`.
 0. Create the VM: follow `deploy/oracle/README-oracle.md` (OCI CLI + API key, fill `oci-launch.env`, run
    `deploy\oracle\launch-a1.ps1` and leave it running until A1 capacity frees up; add Ingress 80/443 in the Security List).
 1. Deploy when the Oracle VM exists: follow README → Production. Use sslip.io hostnames until a domain is bought.
