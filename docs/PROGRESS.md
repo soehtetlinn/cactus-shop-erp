@@ -110,6 +110,10 @@ Last updated: 2026-12-04 05:25 (Bangkok), verification 05:25
     `launch-micro.ps1` is now a retrier like the A1 one: log `deploy/oracle/launch-micro.log`, success file
     `MICRO-SUCCESS.txt`. With `-AutoDeploy` it then runs `deploy/micro/auto-deploy.sh <ip>` unattended (setup, ship
     the image, init-env, deploy, HTTPS check, RAM) and stops at the first failing step. Started 19:22 as PID 9712.
+  - **PC fallback running (2026-12-05)**: `deploy\pc\start-pc.ps1` (prod stack, project `cactus-pc`, localhost:8091,
+    secrets in `C:\Users\dell\cactus-pc\.env.production`) + Cloudflare quick tunnel (owner OK'd 21:22). The URL changes
+    on every start; re-run the script after a reboot. Data in volumes `cactus-pc_*`: move it to Oracle later with a
+    mysqldump + storage copy.
   - Local test on the PC (amd64 image, throwaway env): all services healthy, `/admin/login` and `/up` 200. RAM:
     mysql 198 MB, worker 107 MB, app 92 MB, caddy 11 MB, redis 8 MB, about 415 MB in total. Torn down with `down -v`.
 
