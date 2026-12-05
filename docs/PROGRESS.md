@@ -114,6 +114,15 @@ Last updated: 2026-12-04 05:25 (Bangkok), verification 05:25
     secrets in `C:\Users\dell\cactus-pc\.env.production`) + Cloudflare quick tunnel (owner OK'd 21:22). The URL changes
     on every start; re-run the script after a reboot. Data in volumes `cactus-pc_*`: move it to Oracle later with a
     mysqldump + storage copy.
+  - **Telegram → PC ERP (prepared 2026-12-06, live bot NOT switched yet)**: owner said yes to switching
+    @cactus_shop_management_bot from Apps Script to the ERP. `deploy\pc\set-secrets.ps1` asks with hidden input for
+    TELEGRAM_BOT_TOKEN, TELEGRAM_OWNER_IDS, GEMINI_API_KEY, optional APIFY_TOKEN/APIFY_1688_ACTOR, CF_ACCOUNT_ID/CF_API_TOKEN
+    (UTF-8 without BOM), restarts, runs local webhook tests, saves the current webhook URL to
+    `cactus-pc\WEBHOOK-ROLLBACK.txt`, then switches only after the owner types YES (marker `TELEGRAM-ON`).
+    `start-pc.ps1` re-points the webhook to each new tunnel link once switched. Undo: `deploy\pc\telegram-rollback.ps1`.
+    Local test with a dummy token in a throwaway container: no/wrong secret 403, right secret 200, a stranger in a group
+    is ignored, no failed jobs. `deploy\pc\import-sheet.ps1` imports the owner's .xlsx export (dry run first).
+    The only .xlsx found in Downloads is `shop-stock-template.xlsx` (3 sample products) - not imported.
   - Local test on the PC (amd64 image, throwaway env): all services healthy, `/admin/login` and `/up` 200. RAM:
     mysql 198 MB, worker 107 MB, app 92 MB, caddy 11 MB, redis 8 MB, about 415 MB in total. Torn down with `down -v`.
 

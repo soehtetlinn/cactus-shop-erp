@@ -106,6 +106,13 @@ for ($i = 0; $i -lt 20; $i++) {
     Start-Sleep 5
 }
 Set-Content (Join-Path $Work 'PUBLIC-URL.txt') "$url/admin"
+
+# Telegram: once the owner switched the bot to the ERP (set-secrets.ps1 leaves a TELEGRAM-ON marker), point the
+# webhook at the new tunnel link every time. Never on -LocalOnly (Telegram cannot reach localhost).
+if (-not $LocalOnly -and (Test-Path (Join-Path $Work 'TELEGRAM-ON')) -and (Select-String -Path $Env -Pattern '^TELEGRAM_BOT_TOKEN=.+' -Quiet)) {
+    $tg = & docker @compose exec -T app php artisan telegram:webhook on 2>&1 | Out-String
+    Write-Host ("Telegram webhook -> $url/telegram/webhook : " + $(if ($tg -match '"ok":\s*true') { 'ok' } else { "FAILED`n$tg" })) -ForegroundColor Green
+}
 Write-Host ''
 Write-Host "Local:   http://localhost:$Port/admin" -ForegroundColor Green
 if ($LocalOnly) { Write-Host "Check:   /admin/login -> $code (local only, nothing public)" -ForegroundColor Green }
